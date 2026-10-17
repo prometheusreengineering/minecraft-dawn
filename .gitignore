@@ -1,0 +1,8 @@
+run/
+build/
+libs
+.gradle/
+.kotlin/
+.junie/
+captures/
+.DS_Store
