@@ -4,11 +4,18 @@
 package dev.cootshk.prometheus.dawn.rules
 
 import dev.cootshk.jsonproxy.*
+import dev.cootshk.prometheus.dawn.ext.*
 import kotlin.collections.map
 
 object ReturnOwnedCosmetics: Rule.Base("ReturnOwnedCosmetics", Match.get("/cosmetics/owned")) {
 
     override fun transform(req: Http.Req, res: Http.Res): Http.Res {
+//        synchronized(GetAvailableCosmetics.cosmetics) {
+            if (GetAvailableCosmetics.cosmetics.isEmpty()) {
+                GetAvailableCosmetics.cosmetics.wait();
+                println("    Waited on cosmetics!")
+            }
+//        }
         val json = mapOf(
             "page" to mapOf(
                 "nextPageToken" to "",
@@ -16,6 +23,7 @@ object ReturnOwnedCosmetics: Rule.Base("ReturnOwnedCosmetics", Match.get("/cosme
             ),
             "ownerships" to GetAvailableCosmetics.cosmetics.map(::generateCosmeticJson)
         )
+        println("    Returning ${GetAvailableCosmetics.cosmetics.size} cosmetics!")
         return res.withJson(json)
     }
 

@@ -13,11 +13,11 @@ import net.fabricmc.loader.api.LanguageAdapterException;
 import net.fabricmc.loader.api.ModContainer;
 
 public final class PrometheusLanguageAdapter implements LanguageAdapter {
+    private static final PrometheusDawnConfig config = ConfigResolver.load();
     static {
         System.out.println("[prometheus_dawn] starting");
         onLanguageAdapterLaunch();
     }
-    private static final PrometheusDawnConfig config = ConfigResolver.load();
 
     private static void onLanguageAdapterLaunch() {
         if (config.enabled() && !startEmbedded()) {
