@@ -6,7 +6,14 @@ package dev.cootshk.prometheus.dawn.rules
 import dev.cootshk.jsonproxy.Rule
 
 // applied in order
-val rules: List<Rule> = listOf(DumpAllGets, GetAvailableCosmetics, GetProfile, ReturnOwnedCosmetics)
+val rules: List<Rule> = listOf(
+    DumpAllGets,
+    GetAvailableCosmetics,
+    GetProfile,
+    GetOwnedCosmetics,
+    GetEquippedCosmetics,
+    PutEquippedCosmetics
+)
 
 // json
 typealias JsonObject = Any

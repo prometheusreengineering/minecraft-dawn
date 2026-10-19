@@ -56,6 +56,7 @@ public final class PrometheusLanguageAdapter implements LanguageAdapter {
             return true;
         } catch (Throwable t) {
             System.out.println("[dawn-proxy] embedded proxy failed to start: " + t);
+            t.printStackTrace();
             return false;
         }
     }
