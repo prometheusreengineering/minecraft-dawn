@@ -1,7 +1,11 @@
+@file:JvmMultifileClass
+@file:JvmName("PrometheusDawnRules")
+
 package dev.cootshk.prometheus.dawn.rules
 
 import dev.cootshk.jsonproxy.*
 import dev.cootshk.jsonproxy.Http.*
+import dev.cootshk.prometheus.dawn.patch.CosmeticPinner
 import kotlin.collections.forEach
 import kotlin.io.path.*
 import kotlin.time.Clock
@@ -23,6 +27,8 @@ object PutEquippedCosmetics : Rule.Base("PutEquippedCosmetics", Match.put("/cosm
         // save
         runCatching { EQUIPPED_FILE.createParentDirectories() }
         runCatching { EQUIPPED_FILE.writeText(Json.pretty(currentlyEquipped)) }
+        // expose to in-game
+        CosmeticPinner.setEquipped(slugs())
         println("    Updated equipped cosmetics!")
         return Res.json(200, json())
     }
@@ -30,6 +36,10 @@ object PutEquippedCosmetics : Rule.Base("PutEquippedCosmetics", Match.put("/cosm
     override fun observe(exchange: Exchange) {
         Captures.record(exchange)
     }
+
+    @JvmStatic // Dawn's internal format
+    fun slugs(): List<String> =
+        currentlyEquipped.values.mapNotNull { (it as? Map<*, *>)?.get("value") as? String }
 
     fun json(): JsonObject = mapOf(
         "equipped" to mapOf(
@@ -44,4 +54,10 @@ object PutEquippedCosmetics : Rule.Base("PutEquippedCosmetics", Match.put("/cosm
     val currentlyEquipped =
         if (!EQUIPPED_FILE.exists()) mutableMapOf()
         else Json.tryParse(EQUIPPED_FILE.readBytes()) as? MutableMap<String, JsonObject> ?: mutableMapOf()
+
+    // last, so currentlyEquipped is loaded first: hand the saved loadout to the pinner at
+    // startup and not only on the next PUT. A no-op until the pinner has found Dawn.
+    init {
+        CosmeticPinner.setEquipped(slugs())
+    }
 }

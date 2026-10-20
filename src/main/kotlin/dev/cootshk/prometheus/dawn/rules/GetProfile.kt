@@ -1,3 +1,6 @@
+@file:JvmMultifileClass
+@file:JvmName("PrometheusDawnRules")
+
 package dev.cootshk.prometheus.dawn.rules
 
 import dev.cootshk.jsonproxy.*

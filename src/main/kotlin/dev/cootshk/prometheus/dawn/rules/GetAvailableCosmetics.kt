@@ -5,6 +5,7 @@ package dev.cootshk.prometheus.dawn.rules
 
 import dev.cootshk.jsonproxy.*
 import dev.cootshk.prometheus.dawn.ext.*
+import dev.cootshk.prometheus.dawn.patch.CosmeticPinner
 import java.util.Collections
 
 @Suppress("UNCHECKED_CAST", "unused")
@@ -20,6 +21,8 @@ object GetAvailableCosmetics: Rule.Base("GetAvailableCosmetics", Match.get("/cos
             println("    Got ${_cosmetics.size} cosmetics!")
         } else println("    Response was not a map!")
         synchronized(cosmetics) { cosmetics.notifyAll() }
+        // the catalogue fetch is the handler's own first request, so by now Dawn has built it
+        CosmeticPinner.featherReady()
     }
     private val _cosmetics = mutableSetOf<String>()
     // immutable set

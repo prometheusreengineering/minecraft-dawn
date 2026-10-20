@@ -15,6 +15,7 @@ class PrometheusDawnConfig private constructor(
     private val upstream: String = "https://api.dawn.gg",
     private val prefix: String = "/v2",
     private val verbose: Boolean = false,
+    private val pin: Boolean = true,
 ) {
 
     fun port() = property("port", port)
@@ -22,6 +23,7 @@ class PrometheusDawnConfig private constructor(
     fun upstream() = property("upstream", upstream)
     fun prefix() = property("prefix", prefix)
     fun verbose() = property("verbose", verbose)
+    fun pin() = property("pin", pin)
 
     // don't save this one
     fun enabled() = property("enabled", true)
@@ -33,7 +35,7 @@ class PrometheusDawnConfig private constructor(
     }
 
     override fun toString() =
-        "PrometheusDawnConfig(port=$port, url=$url, upstream=$upstream, prefix=$prefix, verbose=$verbose)"
+        "PrometheusDawnConfig(port=$port, url=$url, upstream=$upstream, prefix=$prefix, verbose=$verbose, pin=$pin)"
 
     companion object ConfigResolver {
         inline fun <reified T> property(name: String, stored: T): T {

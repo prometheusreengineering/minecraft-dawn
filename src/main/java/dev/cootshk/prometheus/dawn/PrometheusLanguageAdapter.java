@@ -6,6 +6,7 @@ import dev.cootshk.jsonproxy.Captures;
 import dev.cootshk.jsonproxy.Config;
 import dev.cootshk.jsonproxy.Env;
 import dev.cootshk.jsonproxy.ProxyServer;
+import dev.cootshk.prometheus.dawn.patch.CosmeticPinner;
 import dev.cootshk.prometheus.dawn.rules.PrometheusDawnRules;
 import static dev.cootshk.prometheus.dawn.PrometheusDawnConfig.ConfigResolver;
 import net.fabricmc.loader.api.LanguageAdapter;
@@ -30,26 +31,26 @@ public final class PrometheusLanguageAdapter implements LanguageAdapter {
             System.out.println("[dawn-proxy] " + "DAWN_API_URL=" + config.url());
         } catch (Exception e) {
             System.out.println("[dawn-proxy] env patch failed; Dawn will talk to the real API: " + e);
+            return;
+        }
+
+        if (config.pin()) {
+            CosmeticPinner.start();
         }
     }
 
-    /**
-     * Run the proxy inside the game JVM instead of a second process.
-     *
-     * @return true if it is listening
-     */
     private static boolean startEmbedded() {
         Captures.writeToDisk(true);
         Captures.directory(Path.of("prometheus/dawn/captures"));
 
         try {
             ProxyServer proxy = new ProxyServer(new Config()
-                    .label("prometheus_dawn")
-                    .port(config.port())
-                    .upstream(config.upstream())
-                    .routePrefix(config.prefix())
-                    .verbose(config.verbose())
-                    .rules(PrometheusDawnRules.getRules()));
+                .label("prometheus_dawn")
+                .port(config.port())
+                .upstream(config.upstream())
+                .routePrefix(config.prefix())
+                .verbose(config.verbose())
+                .rules(PrometheusDawnRules.getRules()));
             proxy.start();
             Runtime.getRuntime().addShutdownHook(new Thread(proxy::stop, "dawn-proxy-shutdown"));
             System.out.println("[dawn-proxy] embedded proxy listening on port " + proxy.port());
