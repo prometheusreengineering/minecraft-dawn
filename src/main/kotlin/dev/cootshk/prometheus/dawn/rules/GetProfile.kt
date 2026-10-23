@@ -3,15 +3,16 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.*
+import dev.cootshk.jsonproxy.Http.Exchange
+import dev.cootshk.jsonproxy.Json
 
 // Used to get the UID from Dawn
-object GetProfile: Rule.Base("GetProfile", Match.get("/profile/me")) {
+object GetProfile: BaseRule(get("/profile/me")) {
     lateinit var userId: String
         private set
-    override fun observe(exchange: Http.Exchange) {
+    override fun observe(exchange: Exchange) {
         exchange.responseJson()
         userId = Json.get(exchange.responseJson(), "profile.userId.value") as String
-        println("    Got profile: $userId")
+        logger.atInfo().log("Got profile: $userId")
     }
 }

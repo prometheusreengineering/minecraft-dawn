@@ -1,6 +1,10 @@
 package dev.cootshk.prometheus.dawn.patch;
 
+import org.jetbrains.annotations.NotNullByDefault;
+import org.jetbrains.annotations.Nullable;
+
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -12,16 +16,17 @@ import java.util.concurrent.ConcurrentHashMap;
  * polling it leaves no window in which the renderer sees the cleared state, and
  * costs nothing per tick.
  */
+@NotNullByDefault
 final class PinnedMap extends ConcurrentHashMap<Object, Object> {
-    private volatile Object key;
-    private volatile Object value;
+    private volatile @Nullable Object key;
+    private volatile @Nullable Object value;
 
     PinnedMap(Map<?, ?> seed) {
-        if (seed != null) seed.forEach(super::put);
+        super.putAll(seed);
     }
 
     /** Hold {@code key} at {@code value}; a null value releases it back to Dawn. */
-    void pin(Object key, Object value) {
+    void pin(@Nullable Object key, @Nullable Object value) {
         this.key = key;
         this.value = value;
         if (key == null) return;
@@ -29,12 +34,12 @@ final class PinnedMap extends ConcurrentHashMap<Object, Object> {
     }
 
     private boolean pinned(Object candidate) {
-        return key != null && key.equals(candidate) && value != null;
+        return Objects.equals(candidate, key) && value != null;
     }
 
     @Override
-    public Object put(Object key, Object value) {
-        return super.put(key, pinned(key) ? this.value : value);
+    public @Nullable Object put(Object key, Object value) {
+        return super.put(key, pinned(key) ? Objects.requireNonNull(this.value) : value);
     }
 
     @Override

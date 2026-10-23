@@ -3,11 +3,12 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.*
+import dev.cootshk.jsonproxy.Captures
+import dev.cootshk.jsonproxy.Http.Exchange
 
-object DumpAllGets: Rule.Base("DumpAllGets", Match.get("/**")) {
-    override fun observe(exchange: Http.Exchange) {
-        println("Dumped a get request!")
+object DumpAllGets: BaseRule(get("/**")) {
+    override fun observe(exchange: Exchange) {
+        logger.atDebug().log("Dumped a get request!")
         Captures.record(exchange)
     }
 }

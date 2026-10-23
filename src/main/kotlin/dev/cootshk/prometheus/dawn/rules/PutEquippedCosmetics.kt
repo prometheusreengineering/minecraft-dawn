@@ -3,14 +3,16 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.*
+import dev.cootshk.jsonproxy.Captures
+import dev.cootshk.jsonproxy.Json
 import dev.cootshk.jsonproxy.Http.*
 import dev.cootshk.prometheus.dawn.patch.CosmeticPinner
 import kotlin.collections.forEach
 import kotlin.io.path.*
 import kotlin.time.Clock
 
-object PutEquippedCosmetics : Rule.Base("PutEquippedCosmetics", Match.put("/cosmetics/equipped")) {
+@Suppress("UNCHECKED_CAST")
+object PutEquippedCosmetics : BaseRule("PutEquippedCosmetics", put("/cosmetics/equipped")) {
     override fun respond(req: Req): Res {
         lastUpdated = Clock.System.now()
         // update cosmetics json
@@ -29,7 +31,7 @@ object PutEquippedCosmetics : Rule.Base("PutEquippedCosmetics", Match.put("/cosm
         runCatching { EQUIPPED_FILE.writeText(Json.pretty(currentlyEquipped)) }
         // expose to in-game
         CosmeticPinner.setEquipped(slugs())
-        println("    Updated equipped cosmetics!")
+        logger.atInfo().log("Updated equipped cosmetics!")
         return Res.json(200, json())
     }
 
@@ -55,8 +57,6 @@ object PutEquippedCosmetics : Rule.Base("PutEquippedCosmetics", Match.put("/cosm
         if (!EQUIPPED_FILE.exists()) mutableMapOf()
         else Json.tryParse(EQUIPPED_FILE.readBytes()) as? MutableMap<String, JsonObject> ?: mutableMapOf()
 
-    // last, so currentlyEquipped is loaded first: hand the saved loadout to the pinner at
-    // startup and not only on the next PUT. A no-op until the pinner has found Dawn.
     init {
         CosmeticPinner.setEquipped(slugs())
     }

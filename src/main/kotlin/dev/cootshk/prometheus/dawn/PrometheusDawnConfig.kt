@@ -37,8 +37,8 @@ class PrometheusDawnConfig private constructor(
     override fun toString() =
         "PrometheusDawnConfig(port=$port, url=$url, upstream=$upstream, prefix=$prefix, verbose=$verbose, pin=$pin)"
 
-    companion object ConfigResolver {
-        inline fun <reified T> property(name: String, stored: T): T {
+    companion object ConfigFactory {
+        private inline fun <reified T> property(name: String, stored: T): T {
             val raw = System.getProperty("prometheus.dawn.$name")?.ifBlank { null }
                 ?: System.getenv("PROMETHEUS_DAWN_${name.uppercase()}")?.ifBlank { null }
                 ?: return stored

@@ -8,29 +8,32 @@ import dev.cootshk.jsonproxy.Env;
 import dev.cootshk.jsonproxy.ProxyServer;
 import dev.cootshk.prometheus.dawn.patch.CosmeticPinner;
 import dev.cootshk.prometheus.dawn.rules.PrometheusDawnRules;
-import static dev.cootshk.prometheus.dawn.PrometheusDawnConfig.ConfigResolver;
+import static dev.cootshk.prometheus.dawn.PrometheusDawnConfig.ConfigFactory;
 import net.fabricmc.loader.api.LanguageAdapter;
 import net.fabricmc.loader.api.LanguageAdapterException;
 import net.fabricmc.loader.api.ModContainer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 public final class PrometheusLanguageAdapter implements LanguageAdapter {
-    private static final PrometheusDawnConfig config = ConfigResolver.load();
+    private static final Logger logger = LoggerFactory.getLogger(PrometheusLanguageAdapter.class);
+    private static final PrometheusDawnConfig config = ConfigFactory.load();
     static {
-        System.out.println("[prometheus_dawn] starting");
+        logger.atInfo().log("Loading as early as possible!");
         onLanguageAdapterLaunch();
     }
 
     private static void onLanguageAdapterLaunch() {
         if (config.enabled() && !startEmbedded()) {
-            System.out.println("[dawn-proxy] not redirecting; Dawn will talk to the real API");
+            logger.atWarn().log("not redirecting requests!");
             return;
         }
 
         try {
             Env.setenv("DAWN_API_URL", config.url());
-            System.out.println("[dawn-proxy] " + "DAWN_API_URL=" + config.url());
+            logger.atDebug().log("DAWN_API_URL={}", config.url());
         } catch (Exception e) {
-            System.out.println("[dawn-proxy] env patch failed; Dawn will talk to the real API: " + e);
+            logger.atError().log("env patch failed: {}", e);
             return;
         }
 
@@ -52,12 +55,11 @@ public final class PrometheusLanguageAdapter implements LanguageAdapter {
                 .verbose(config.verbose())
                 .rules(PrometheusDawnRules.getRules()));
             proxy.start();
-            Runtime.getRuntime().addShutdownHook(new Thread(proxy::stop, "dawn-proxy-shutdown"));
-            System.out.println("[dawn-proxy] embedded proxy listening on port " + proxy.port());
+            Runtime.getRuntime().addShutdownHook(new Thread(proxy::stop, "prometheus-dawn-proxy-shutdown"));
+            logger.atInfo().log("embedded proxy listening on port {}", proxy.port());
             return true;
         } catch (Throwable t) {
-            System.out.println("[dawn-proxy] embedded proxy failed to start: " + t);
-            t.printStackTrace();
+            logger.atError().log("[dawn-proxy] embedded proxy failed to start: {}", t);
             return false;
         }
     }

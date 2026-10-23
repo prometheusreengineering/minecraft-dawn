@@ -30,6 +30,8 @@ import dev.cootshk.jsonproxy.Json;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Where Dawn keeps the local player's equipped cosmetics, in names that are only
@@ -45,6 +47,7 @@ import org.jetbrains.annotations.Nullable;
 record FeatherMapping(String handlerClass, String equippedField, String cosmeticClass,
                       String localUuidMethod, String resolveSlugsMethod,
                       String injectorClass, List<String> injectorAccessors) {
+    private static final Logger logger = LoggerFactory.getLogger(FeatherMapping.class);
 
     FeatherMapping {
         injectorAccessors = List.copyOf(injectorAccessors);
@@ -252,7 +255,7 @@ record FeatherMapping(String handlerClass, String equippedField, String cosmetic
         String sha1 = sha1(jar);
         FeatherMapping stored = read(cache, sha1);
         if (stored != null && stored.fits(loader)) return stored;
-        if (stored != null) System.out.println("[dawn-pin] cached mapping no longer fits the client; rescanning");
+        if (stored != null) logger.atWarn().log("cached mapping no longer fits the client; rescanning");
 
         FeatherMapping resolved = resolve(jar, loader);
         try {
@@ -263,7 +266,7 @@ record FeatherMapping(String handlerClass, String equippedField, String cosmetic
                     "resolveSlugsMethod", resolved.resolveSlugsMethod, "injectorClass", resolved.injectorClass,
                     "injectorAccessors", resolved.injectorAccessors)));
         } catch (Throwable t) {
-            System.out.println("[dawn-pin] could not cache the mapping: " + t);
+            logger.atError().log("could not cache mapping: {}", t);
         }
         return resolved;
     }
