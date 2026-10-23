@@ -1,15 +1,16 @@
 package dev.cootshk.prometheus.dawn
 
+import kotlin.io.path.*
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.decodeFromStream
-import kotlin.io.path.*
 
 // override any setting with -Dprometheus.dawn.property=value or PROMETHEUS_DAWN_PROPERTY=value
 @Serializable
 @OptIn(ExperimentalSerializationApi::class)
-class PrometheusDawnConfig private constructor(
+class PrometheusDawnConfig
+private constructor(
     private val port: Int = 8099,
     private val url: String? = null,
     private val upstream: String = "https://api.dawn.gg",
@@ -19,10 +20,15 @@ class PrometheusDawnConfig private constructor(
 ) {
 
     fun port() = property("port", port)
+
     fun url() = property("url", url) ?: "http://localhost:$port$prefix"
+
     fun upstream() = property("upstream", upstream)
+
     fun prefix() = property("prefix", prefix)
+
     fun verbose() = property("verbose", verbose)
+
     fun pin() = property("pin", pin)
 
     // don't save this one
@@ -39,17 +45,23 @@ class PrometheusDawnConfig private constructor(
 
     companion object ConfigFactory {
         private inline fun <reified T> property(name: String, stored: T): T {
-            val raw = System.getProperty("prometheus.dawn.$name")?.ifBlank { null }
-                ?: System.getenv("PROMETHEUS_DAWN_${name.uppercase()}")?.ifBlank { null }
-                ?: return stored
+            val raw =
+                System.getProperty("prometheus.dawn.$name")?.ifBlank { null }
+                    ?: System.getenv("PROMETHEUS_DAWN_${name.uppercase()}")?.ifBlank { null }
+                    ?: return stored
             return when (T::class) {
                 Int::class -> raw.toIntOrNull()
                 Boolean::class -> raw.lowercase().toBooleanStrictOrNull()
                 else -> raw
-            } as? T ?: stored
+            }
+                as? T ?: stored
         }
 
-        private val JSON = Json { prettyPrint = true; encodeDefaults = true; ignoreUnknownKeys = true }
+        private val JSON = Json {
+            prettyPrint = true
+            encodeDefaults = true
+            ignoreUnknownKeys = true
+        }
         private val CONFIG_FILE = Path("prometheus", "dawn", "config.json")
 
         fun load(): PrometheusDawnConfig {

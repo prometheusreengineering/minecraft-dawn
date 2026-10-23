@@ -7,9 +7,10 @@ import dev.cootshk.jsonproxy.Http.Exchange
 import dev.cootshk.jsonproxy.Json
 
 // Used to get the UID from Dawn
-object GetProfile: BaseRule(get("/profile/me")) {
+object GetProfile : BaseRule(get("/profile/me")) {
     lateinit var userId: String
         private set
+
     override fun observe(exchange: Exchange) {
         exchange.responseJson()
         userId = Json.get(exchange.responseJson(), "profile.userId.value") as String

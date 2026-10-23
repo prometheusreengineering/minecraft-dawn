@@ -8,33 +8,36 @@ import dev.cootshk.jsonproxy.Http.Res
 import dev.cootshk.prometheus.dawn.ext.wait
 import kotlin.collections.map
 
-object GetOwnedCosmetics: BaseRule(get("/cosmetics/owned")) {
+object GetOwnedCosmetics : BaseRule(get("/cosmetics/owned")) {
     override fun transform(req: Req, res: Res): Res {
         if (GetAvailableCosmetics.cosmetics.isEmpty()) {
-            GetAvailableCosmetics.cosmetics.wait(14);
-            println("    Waited on cosmetics!")
+            GetAvailableCosmetics.cosmetics.wait(14)
+            logger.atInfo().log("Waited on cosmetics!")
         }
-        val json = mapOf(
-            "page" to mapOf(
-                "nextPageToken" to "",
-                "totalCount" to GetAvailableCosmetics.cosmetics.size
-            ),
-            "ownerships" to GetAvailableCosmetics.cosmetics.map(::generateCosmeticJson)
-        )
+        val json =
+            mapOf(
+                "page" to
+                    mapOf(
+                        "nextPageToken" to "",
+                        "totalCount" to GetAvailableCosmetics.cosmetics.size,
+                    ),
+                "ownerships" to GetAvailableCosmetics.cosmetics.map(::generateCosmeticJson),
+            )
         logger.atInfo().log("Returning ${GetAvailableCosmetics.cosmetics.size} cosmetics!")
         return res.withJson(json)
     }
 
     private fun generateCosmeticJson(id: String): JsonObject {
-        val json = mapOf(
-            // to+ -> {"value": value}
-            "userId" to+ GetProfile.userId,
-            "cosmeticId" to+ id,
-            "grantedAt" to "1970-01-01T00:00:00.000Z",
-            "grantedBy" to "GRANT_SOURCE_PURCHASE",
-            "sourceRef" to "",
-            "expiresAt" to null
-        )
+        val json =
+            mapOf(
+                // to+ -> {"value": value}
+                "userId" to +GetProfile.userId,
+                "cosmeticId" to +id,
+                "grantedAt" to "1970-01-01T00:00:00.000Z",
+                "grantedBy" to "GRANT_SOURCE_PURCHASE",
+                "sourceRef" to "",
+                "expiresAt" to null,
+            )
         return json
     }
 }

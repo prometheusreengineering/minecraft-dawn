@@ -4,15 +4,15 @@
 package dev.cootshk.prometheus.dawn.rules
 
 import dev.cootshk.jsonproxy.Captures
-import dev.cootshk.jsonproxy.Json
 import dev.cootshk.jsonproxy.Http.*
+import dev.cootshk.jsonproxy.Json
 import dev.cootshk.prometheus.dawn.patch.CosmeticPinner
 import kotlin.collections.forEach
 import kotlin.io.path.*
 import kotlin.time.Clock
 
 @Suppress("UNCHECKED_CAST")
-object PutEquippedCosmetics : BaseRule("PutEquippedCosmetics", put("/cosmetics/equipped")) {
+object PutEquippedCosmetics : BaseRule(put("/cosmetics/equipped")) {
     override fun respond(req: Req): Res {
         lastUpdated = Clock.System.now()
         // update cosmetics json
@@ -43,19 +43,25 @@ object PutEquippedCosmetics : BaseRule("PutEquippedCosmetics", put("/cosmetics/e
     fun slugs(): List<String> =
         currentlyEquipped.values.mapNotNull { (it as? Map<*, *>)?.get("value") as? String }
 
-    fun json(): JsonObject = mapOf(
-        "equipped" to mapOf(
-            "userId" to+ GetProfile.userId,
-            "slots" to currentlyEquipped,
-            "updatedAt" to lastUpdated.toString()
+    fun json(): JsonObject =
+        mapOf(
+            "equipped" to
+                mapOf(
+                    "userId" to +GetProfile.userId,
+                    "slots" to currentlyEquipped,
+                    "updatedAt" to lastUpdated.toString(),
+                ),
         )
-    )
+
     var lastUpdated = Clock.System.now()
         private set
+
     val EQUIPPED_FILE = Path("prometheus", "dawn", "equipped.json")
     val currentlyEquipped =
         if (!EQUIPPED_FILE.exists()) mutableMapOf()
-        else Json.tryParse(EQUIPPED_FILE.readBytes()) as? MutableMap<String, JsonObject> ?: mutableMapOf()
+        else
+            Json.tryParse(EQUIPPED_FILE.readBytes()) as? MutableMap<String, JsonObject>
+                ?: mutableMapOf()
 
     init {
         CosmeticPinner.setEquipped(slugs())

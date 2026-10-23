@@ -9,8 +9,8 @@ import dev.cootshk.prometheus.dawn.ext.notifyAll
 import dev.cootshk.prometheus.dawn.patch.CosmeticPinner
 import java.util.Collections
 
-@Suppress("UNCHECKED_CAST", "unused")
-object GetAvailableCosmetics: BaseRule(get("/cosmetics/catalog")) {
+@Suppress("UNCHECKED_CAST")
+object GetAvailableCosmetics : BaseRule(get("/cosmetics/catalog")) {
     override fun observe(exchange: Exchange) {
         val json = exchange.responseJson()
         if (json is Map<*, *>) {

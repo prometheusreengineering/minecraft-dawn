@@ -3,16 +3,17 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.Http
+import dev.cootshk.jsonproxy.Http.Req
+import dev.cootshk.jsonproxy.Http.Res
 
-object GetEquippedCosmetics: BaseRule(get("/cosmetics/equipped")) {
-    override fun respond(req: Http.Req): Http.Res? {
+object GetEquippedCosmetics : BaseRule(get("/cosmetics/equipped")) {
+    override fun respond(req: Req): Res? {
         if (PutEquippedCosmetics.currentlyEquipped.isEmpty()) {
             logger.atWarn().log("No equipped cosmetics!")
             // get Dawn's response
-            return null;
+            return null
         }
         logger.atInfo().log("Returning equipped cosmetics!")
-        return Http.Res.json(200, PutEquippedCosmetics.json())
+        return Res.json(200, PutEquippedCosmetics.json())
     }
 }
