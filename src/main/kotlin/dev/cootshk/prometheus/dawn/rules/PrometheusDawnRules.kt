@@ -3,9 +3,9 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.Http.Req
-import dev.cootshk.jsonproxy.Match
-import dev.cootshk.jsonproxy.Rule
+import ing.prometheusreengineer.jsonproxy.Http.Req
+import ing.prometheusreengineer.jsonproxy.Match
+import ing.prometheusreengineer.jsonproxy.Rule
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
 

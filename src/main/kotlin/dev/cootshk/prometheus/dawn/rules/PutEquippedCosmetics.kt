@@ -3,10 +3,11 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.Captures
-import dev.cootshk.jsonproxy.Http.*
-import dev.cootshk.jsonproxy.Json
+import dev.cootshk.prometheus.dawn.DawnFolder
 import dev.cootshk.prometheus.dawn.patch.CosmeticPinner
+import ing.prometheusreengineer.jsonproxy.Captures
+import ing.prometheusreengineer.jsonproxy.Http.*
+import ing.prometheusreengineer.jsonproxy.Json
 import kotlin.collections.forEach
 import kotlin.io.path.*
 import kotlin.time.Clock
@@ -56,7 +57,9 @@ object PutEquippedCosmetics : BaseRule(put("/cosmetics/equipped")) {
     var lastUpdated = Clock.System.now()
         private set
 
-    val EQUIPPED_FILE = Path("prometheus", "dawn", "equipped.json")
+    val EQUIPPED_FILE
+        get() = DawnFolder.resolve("equipped.json")
+
     val currentlyEquipped =
         if (!EQUIPPED_FILE.exists()) mutableMapOf()
         else

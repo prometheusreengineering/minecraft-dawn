@@ -3,8 +3,8 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.Http.Req
-import dev.cootshk.jsonproxy.Http.Res
+import ing.prometheusreengineer.jsonproxy.Http.Req
+import ing.prometheusreengineer.jsonproxy.Http.Res
 
 object GetEquippedCosmetics : BaseRule(get("/cosmetics/equipped")) {
     override fun respond(req: Req): Res? {

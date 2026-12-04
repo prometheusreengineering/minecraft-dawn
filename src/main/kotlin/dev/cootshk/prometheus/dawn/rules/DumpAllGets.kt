@@ -3,8 +3,8 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.Captures
-import dev.cootshk.jsonproxy.Http.Exchange
+import ing.prometheusreengineer.jsonproxy.Captures
+import ing.prometheusreengineer.jsonproxy.Http.Exchange
 
 object DumpAllGets : BaseRule(get("/**")) {
     override fun observe(exchange: Exchange) {

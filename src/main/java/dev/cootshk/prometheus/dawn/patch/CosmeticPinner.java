@@ -14,6 +14,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
+import dev.cootshk.prometheus.dawn.DawnFolder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import org.jetbrains.annotations.NotNull;
@@ -35,7 +36,9 @@ public final class CosmeticPinner {
     private static final Logger logger = LoggerFactory.getLogger(CosmeticPinner.class);
     private CosmeticPinner() {}
 
-    private static final Path CACHE = Path.of("prometheus", "dawn", "mappings.json");
+    private static Path cache() {
+        return DawnFolder.resolve("mappings.json");
+    }
     private static final CountDownLatch READY = new CountDownLatch(1);
     private static final AtomicBoolean STARTED = new AtomicBoolean();
 
@@ -78,7 +81,7 @@ public final class CosmeticPinner {
             }
             ClassLoader loader = CosmeticPinner.class.getClassLoader();
             Path jar = featherJar();
-            FeatherMapping mapping = FeatherMapping.loadOrResolve(jar, CACHE, loader);
+            FeatherMapping mapping = FeatherMapping.loadOrResolve(jar, cache(), loader);
             logger.atInfo().log("resolved " + mapping + " from " + jar.getFileName());
 
             Object found = mapping.findHandler(loader);

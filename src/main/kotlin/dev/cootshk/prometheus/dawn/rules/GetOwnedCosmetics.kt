@@ -3,9 +3,9 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.Http.Req
-import dev.cootshk.jsonproxy.Http.Res
 import dev.cootshk.prometheus.dawn.ext.wait
+import ing.prometheusreengineer.jsonproxy.Http.Req
+import ing.prometheusreengineer.jsonproxy.Http.Res
 import kotlin.collections.map
 
 object GetOwnedCosmetics : BaseRule(get("/cosmetics/owned")) {

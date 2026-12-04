@@ -3,8 +3,8 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.Http.Exchange
-import dev.cootshk.jsonproxy.Json
+import ing.prometheusreengineer.jsonproxy.Http.Exchange
+import ing.prometheusreengineer.jsonproxy.Json
 
 // Used to get the UID from Dawn
 object GetProfile : BaseRule(get("/profile/me")) {

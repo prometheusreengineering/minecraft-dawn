@@ -3,10 +3,10 @@
 
 package dev.cootshk.prometheus.dawn.rules
 
-import dev.cootshk.jsonproxy.Http.Exchange
-import dev.cootshk.jsonproxy.Json
 import dev.cootshk.prometheus.dawn.ext.notifyAll
 import dev.cootshk.prometheus.dawn.patch.CosmeticPinner
+import ing.prometheusreengineer.jsonproxy.Http.Exchange
+import ing.prometheusreengineer.jsonproxy.Json
 import java.util.Collections
 
 @Suppress("UNCHECKED_CAST")

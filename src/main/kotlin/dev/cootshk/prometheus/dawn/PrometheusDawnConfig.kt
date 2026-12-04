@@ -62,7 +62,8 @@ private constructor(
             encodeDefaults = true
             ignoreUnknownKeys = true
         }
-        private val CONFIG_FILE = Path("prometheus", "dawn", "config.json")
+        private val CONFIG_FILE
+            get() = DawnFolder.resolve("config.json")
 
         fun load(): PrometheusDawnConfig {
             runCatching { CONFIG_FILE.createParentDirectories() }

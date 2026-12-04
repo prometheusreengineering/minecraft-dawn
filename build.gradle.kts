@@ -4,7 +4,7 @@ plugins {
     java
     kotlin("jvm") version "2.4.0"
     kotlin("plugin.serialization") version "2.4.0"
-    id("net.fabricmc.fabric-loom") version "1.18-SNAPSHOT"
+    id("com.gradleup.shadow") version "9.6.1"
 }
 
 group = property("group") as String
@@ -12,23 +12,26 @@ version = property("version") as String
 description = "The Prometheus' patch for Dawn Client"
 
 repositories {
-    val libs = file(property("libs") as String)
-    if (libs.exists() && libs.isDirectory) maven(libs) { name = "local libs" }
-    maven("https://cootshk.dev/maven") { name = "cootshk.dev" }
     mavenCentral()
+    maven("https://maven.prometheusreengineer.ing/") { name = "Prometheus" }
     maven("https://maven.fabricmc.net/") { name = "FabricMC" }
 }
 
+// Bundled into the jar and renamed under dev.cootshk.prometheus.dawn.shadow: the Prometheus loader adds the jar to the
+// class path as it is (nested jars aren't loaded), and Feather doesn't bring Kotlin.
+val shade: Configuration by configurations.creating
+configurations.implementation { extendsFrom(shade) }
+
 dependencies {
-    // needed because loom, don't use any net.minecraft classes.
-    minecraft("com.mojang:minecraft:${property("minecraft_version")}")
-    implementation("net.fabricmc:fabric-loader:${property("loader_version")}")
-    implementation("net.fabricmc:fabric-language-kotlin:${project.property("kotlin_loader_version")}")
-    // not used, but needed for runClient
-    implementation("net.fabricmc.fabric-api:fabric-api:${property("fabric_version")}")
+    shade("ing.prometheusreengineer:jsonproxy:${property("jsonproxy_version")}")
+    shade("org.jetbrains.kotlinx:kotlinx-serialization-json:${property("serialization_version")}")
+    shade(kotlin("stdlib"))
 
-    include(implementation("dev.cootshk:jsonproxy:${property("jsonproxy_version")}")!!)
-
+    // the game's, or the loader core's
+    compileOnly("ing.prometheusreengineer.minecraft:minecraft-lib:${property("minecraft_lib_version")}")
+    compileOnly("net.fabricmc:fabric-loader:${property("loader_version")}")
+    compileOnly("org.slf4j:slf4j-api:${property("slf4j_version")}")
+    compileOnly("org.jetbrains:annotations:26.0.2")
 }
 
 java {
@@ -42,34 +45,26 @@ kotlin {
     }
 }
 
-val includedLibs: Configuration by configurations.creating {
-    isCanBeResolved = true
-    isCanBeConsumed = false
-    isTransitive = false
-    extendsFrom(configurations["include"])
-}
-loom {
-    mods {
-        // langauge adapter + runClient = jank
-        create("prometheus_dawn") {
-            sourceSet(sourceSets.main.get())
-            configuration(includedLibs)
-        }
-    }
-}
-
-// fabric.mod.json ships "${version}"/"${description}" placeholders; without this
-// they reach the loader verbatim and it warns that the version isn't semver.
-tasks.processResources {
-    val props = mapOf(
-        "version" to project.version.toString(),
-        "description" to project.description.toString(),
-    )
-    inputs.properties(props)
-    filesMatching("fabric.mod.json") { expand(props) }
-}
-
 tasks.withType<JavaCompile>().configureEach {
     options.release.set(17)
     options.encoding = "UTF-8"
+}
+
+// the release asset: the loader takes the first .jar of the latest release
+tasks.shadowJar {
+    archiveClassifier.set("")
+    configurations = listOf(shade)
+    val shadow = "dev.cootshk.prometheus.dawn.shadow"
+    relocate("kotlin", "$shadow.kotlin")
+    relocate("kotlinx", "$shadow.kotlinx")
+    relocate("ing.prometheusreengineer.jsonproxy", "$shadow.jsonproxy")
+    exclude("org/jetbrains/annotations/**", "org/intellij/**", "META-INF/maven/**", "**/module-info.class")
+}
+
+tasks.jar {
+    archiveClassifier.set("plain")
+}
+
+tasks.assemble {
+    dependsOn(tasks.shadowJar)
 }
