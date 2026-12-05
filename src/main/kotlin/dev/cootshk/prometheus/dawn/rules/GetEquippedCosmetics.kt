@@ -9,11 +9,11 @@ import ing.prometheusreengineer.jsonproxy.Http.Res
 object GetEquippedCosmetics : BaseRule(get("/cosmetics/equipped")) {
     override fun respond(req: Req): Res? {
         if (PutEquippedCosmetics.currentlyEquipped.isEmpty()) {
-            log.warn("No equipped cosmetics!")
+            log.warn("no equipped cosmetics")
             // get Dawn's response
             return null
         }
-        log.info("Returning equipped cosmetics!")
+        log.info("returning the equipped cosmetics")
         return Res.json(200, PutEquippedCosmetics.json())
     }
 }

@@ -27,7 +27,7 @@ operator fun <T> T?.unaryPlus() = mapOf("value" to this)
 abstract class BaseRule internal constructor(val match: (Req) -> Boolean) : Rule {
 
     val name: String = this.javaClass.simpleName
-    protected val log: Log = Log.get("dawn", "rules", name)
+    protected val log: Log = Log.get("dawn", "rules")
 
     override fun name() = name
 

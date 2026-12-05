@@ -32,7 +32,7 @@ object PutEquippedCosmetics : BaseRule(put("/cosmetics/equipped")) {
         runCatching { EQUIPPED_FILE.writeText(Json.pretty(currentlyEquipped)) }
         // expose to in-game
         CosmeticPinner.setEquipped(slugs())
-        log.info("Updated equipped cosmetics!")
+        log.info("updated the equipped cosmetics")
         return Res.json(200, json())
     }
 

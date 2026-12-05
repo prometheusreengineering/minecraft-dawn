@@ -8,7 +8,7 @@ import ing.prometheusreengineer.jsonproxy.Http.Exchange
 
 object DumpAllGets : BaseRule(get("/**")) {
     override fun observe(exchange: Exchange) {
-        log.debug("Dumped a get request!")
+        log.debug("dumped a get request")
         Captures.record(exchange)
     }
 }

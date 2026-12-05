@@ -12,7 +12,7 @@ object GetOwnedCosmetics : BaseRule(get("/cosmetics/owned")) {
     override fun transform(req: Req, res: Res): Res {
         if (GetAvailableCosmetics.cosmetics.isEmpty()) {
             GetAvailableCosmetics.cosmetics.wait(14)
-            log.info("Waited on cosmetics!")
+            log.info("waited for the cosmetics")
         }
         val json =
             mapOf(
@@ -23,7 +23,7 @@ object GetOwnedCosmetics : BaseRule(get("/cosmetics/owned")) {
                     ),
                 "ownerships" to GetAvailableCosmetics.cosmetics.map(::generateCosmeticJson),
             )
-        log.info("Returning ${GetAvailableCosmetics.cosmetics.size} cosmetics!")
+        log.info("returning ${GetAvailableCosmetics.cosmetics.size} owned cosmetics")
         return res.withJson(json)
     }
 

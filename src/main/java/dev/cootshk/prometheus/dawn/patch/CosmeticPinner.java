@@ -32,7 +32,7 @@ import org.jetbrains.annotations.NotNull;
  * entry is held open in the client's own state instead.
  */
 public final class CosmeticPinner {
-    private static final Log log = Log.get("dawn", "CosmeticPinner");
+    private static final Log log = Log.get("dawn", "pinner");
     private CosmeticPinner() {}
 
     private static Path cache() {
@@ -75,17 +75,17 @@ public final class CosmeticPinner {
     private static void run() {
         try {
             if (!READY.await(5, TimeUnit.MINUTES)) {
-                log.warn("Catalogue was not fetched?");
+                log.warn("the catalogue was not fetched");
                 return;
             }
             ClassLoader loader = CosmeticPinner.class.getClassLoader();
             Path jar = featherJar();
             FeatherMapping mapping = FeatherMapping.loadOrResolve(jar, cache(), loader);
-            log.info("resolved " + mapping + " from " + jar.getFileName());
+            log.info("resolved %s from %s", mapping, jar.getFileName());
 
             Object found = mapping.findHandler(loader);
             if (found == null) {
-                log.error("Dawn's cosmetics handler is not built?");
+                log.error("dawn's cosmetics handler is not built");
                 return;
             }
 
@@ -100,7 +100,7 @@ public final class CosmeticPinner {
             // table may still be filling. Retry briefly rather than pin an empty loadout.
             for (int attempt = 0; attempt < 40 && !apply(); attempt++) Thread.sleep(250);
         } catch (Throwable t) {
-            log.error("unable to pin loadout, cosmetics will not appear in-game: %s", t);
+            log.error("could not pin the loadout, cosmetics won't show in game", t);
         }
     }
 
@@ -115,11 +115,11 @@ public final class CosmeticPinner {
             equipped.pin(uuid, cosmetics.isEmpty() ? null : cosmetics);
             if (cosmetics.size() != applied) {
                 applied = cosmetics.size();
-                log.info("pinned " + cosmetics.size() + " of " + desired.size() + " cosmetic(s) on " + uuid);
+                log.info("pinned %d of %d cosmetic(s) on %s", cosmetics.size(), desired.size(), uuid);
             }
             return cosmetics.size() == desired.size();
         } catch (Throwable t) {
-            log.info("could not apply the loadout: " + t);
+            log.info("could not apply the loadout: %s", t.toString());
             return true;                    // broken rather than pending; stop retrying
         }
     }

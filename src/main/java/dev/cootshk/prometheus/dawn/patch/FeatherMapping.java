@@ -46,7 +46,7 @@ import org.jetbrains.annotations.Nullable;
 record FeatherMapping(String handlerClass, String equippedField, String cosmeticClass,
                       String localUuidMethod, String resolveSlugsMethod,
                       String injectorClass, List<String> injectorAccessors) {
-    private static final Log log = Log.get("dawn", "FeatherMapping");
+    private static final Log log = Log.get("dawn", "mapping");
 
     FeatherMapping {
         injectorAccessors = List.copyOf(injectorAccessors);
@@ -265,7 +265,7 @@ record FeatherMapping(String handlerClass, String equippedField, String cosmetic
                     "resolveSlugsMethod", resolved.resolveSlugsMethod, "injectorClass", resolved.injectorClass,
                     "injectorAccessors", resolved.injectorAccessors)));
         } catch (Throwable t) {
-            log.error("could not cache mapping: %s", t);
+            log.error("could not cache the mapping", t);
         }
         return resolved;
     }

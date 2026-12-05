@@ -22,6 +22,7 @@ import java.nio.file.Paths;
  */
 public final class PrometheusDawn implements PrometheusPatch {
     private static final Log log = Log.get("dawn");
+    private static final Log proxyLog = Log.get("dawn", "proxy");
 
     @Override
     public void init(PatchContext context) {
@@ -34,7 +35,7 @@ public final class PrometheusDawn implements PrometheusPatch {
             return;
         }
         if (!startEmbedded(config)) {
-            log.warn("not redirecting requests!");
+            log.warn("not redirecting requests");
             return;
         }
 
@@ -42,7 +43,7 @@ public final class PrometheusDawn implements PrometheusPatch {
             Env.setenv("DAWN_API_URL", config.url());
             log.debug("DAWN_API_URL=%s", config.url());
         } catch (Exception e) {
-            log.error("env patch failed: %s", e);
+            log.error("could not set DAWN_API_URL", e);
             return;
         }
 
@@ -65,10 +66,10 @@ public final class PrometheusDawn implements PrometheusPatch {
                 .rules(PrometheusDawnRules.getRules()));
             proxy.start();
             Runtime.getRuntime().addShutdownHook(new Thread(proxy::stop, "prometheus-dawn-proxy-shutdown"));
-            log.info("embedded proxy listening on port %s", proxy.port());
+            proxyLog.info("listening on port %s", proxy.port());
             return true;
         } catch (Throwable t) {
-            log.error("[dawn-proxy] embedded proxy failed to start: %s", t);
+            proxyLog.error("could not start", t);
             return false;
         }
     }
@@ -84,7 +85,7 @@ public final class PrometheusDawn implements PrometheusPatch {
             Files.move(old, old.resolveSibling("dawn.migrated"));
             log.info("moved %s to %s", old, folder);
         } catch (Exception e) {
-            log.warn("could not move %s to %s: %s", old, folder, e);
+            log.warn("could not move %s to %s", old, folder, e);
         }
     }
 }
