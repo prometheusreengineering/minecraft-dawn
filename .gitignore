@@ -6,3 +6,7 @@ libs
 .junie/
 captures/
 .DS_Store
+# Verity runs (.github/workflows/verity.yml)
+/loader/
+/deps/
+/prometheus/

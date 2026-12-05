@@ -1,0 +1,17 @@
+{
+  "name": "prometheus-dawn",
+  "description": "The Prometheus loader (only stage 0 is installed; .github/scripts/verity_profile.sh points it at the core and this patch) with Dawn Loader standalone (dawn-standalone.jar, which downloads Dawn's client when the game starts) and Fabric API, on an offline account: Dawn runs without a Dawn login. verity/VerityChecks checks what that run does: the proxy takes Dawn's requests and unlocks its catalog, and the pinner finds Dawn's cosmetics map.",
+  "targets": [
+    { "minecraft": "1.20.1", "loader": "fabric" },
+    { "minecraft": "1.21.4", "loader": "fabric" },
+    { "minecraft": "1.21.11", "loader": "fabric" }
+  ],
+  "mods": [
+    { "path": "loader/prometheus-*-minecraft.jar", "match": "always" },
+    { "path": "deps/dawn-standalone.jar", "match": "always" },
+    { "modrinth": "fabric-api" }
+  ],
+  "jvm": { "memoryMb": 3072, "args": [] },
+  "display": { "mode": "headless" },
+  "test": { "startupTimeoutSec": 900, "timeoutSec": 900 }
+}
