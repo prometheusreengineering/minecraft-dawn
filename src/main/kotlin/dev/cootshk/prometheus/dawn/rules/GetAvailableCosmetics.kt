@@ -19,8 +19,8 @@ object GetAvailableCosmetics : BaseRule(get("/cosmetics/catalog")) {
                 val id: String = Json.get(item, "id.value") as String
                 _cosmetics.add(id)
             }
-            logger.atInfo().log("Got ${items.size} cosmetics!")
-        } else logger.atError().log("Response was not a map!")
+            log.info("Got ${items.size} cosmetics!")
+        } else log.error("Response was not a map!")
         synchronized(cosmetics) { cosmetics.notifyAll() }
         CosmeticPinner.featherReady()
     }

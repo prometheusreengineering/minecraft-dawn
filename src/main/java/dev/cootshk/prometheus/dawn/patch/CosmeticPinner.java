@@ -1,5 +1,6 @@
 package dev.cootshk.prometheus.dawn.patch;
 
+import ing.prometheusreengineer.minecraft.log.Log;
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -18,8 +19,6 @@ import dev.cootshk.prometheus.dawn.DawnFolder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import org.jetbrains.annotations.NotNull;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Makes the local player's spoofed loadout render in game.
@@ -33,7 +32,7 @@ import org.slf4j.LoggerFactory;
  * entry is held open in the client's own state instead.
  */
 public final class CosmeticPinner {
-    private static final Logger logger = LoggerFactory.getLogger(CosmeticPinner.class);
+    private static final Log log = Log.get("dawn", "CosmeticPinner");
     private CosmeticPinner() {}
 
     private static Path cache() {
@@ -76,17 +75,17 @@ public final class CosmeticPinner {
     private static void run() {
         try {
             if (!READY.await(5, TimeUnit.MINUTES)) {
-                logger.atWarn().log("Catalogue was not fetched?");
+                log.warn("Catalogue was not fetched?");
                 return;
             }
             ClassLoader loader = CosmeticPinner.class.getClassLoader();
             Path jar = featherJar();
             FeatherMapping mapping = FeatherMapping.loadOrResolve(jar, cache(), loader);
-            logger.atInfo().log("resolved " + mapping + " from " + jar.getFileName());
+            log.info("resolved " + mapping + " from " + jar.getFileName());
 
             Object found = mapping.findHandler(loader);
             if (found == null) {
-                logger.atError().log("Dawn's cosmetics handler is not built?");
+                log.error("Dawn's cosmetics handler is not built?");
                 return;
             }
 
@@ -101,7 +100,7 @@ public final class CosmeticPinner {
             // table may still be filling. Retry briefly rather than pin an empty loadout.
             for (int attempt = 0; attempt < 40 && !apply(); attempt++) Thread.sleep(250);
         } catch (Throwable t) {
-            logger.atError().log("unable to pin loadout, cosmetics will not appear in-game: {}", t);
+            log.error("unable to pin loadout, cosmetics will not appear in-game: %s", t);
         }
     }
 
@@ -116,11 +115,11 @@ public final class CosmeticPinner {
             equipped.pin(uuid, cosmetics.isEmpty() ? null : cosmetics);
             if (cosmetics.size() != applied) {
                 applied = cosmetics.size();
-                logger.atInfo().log("pinned " + cosmetics.size() + " of " + desired.size() + " cosmetic(s) on " + uuid);
+                log.info("pinned " + cosmetics.size() + " of " + desired.size() + " cosmetic(s) on " + uuid);
             }
             return cosmetics.size() == desired.size();
         } catch (Throwable t) {
-            logger.atInfo().log("could not apply the loadout: " + t);
+            log.info("could not apply the loadout: " + t);
             return true;                    // broken rather than pending; stop retrying
         }
     }

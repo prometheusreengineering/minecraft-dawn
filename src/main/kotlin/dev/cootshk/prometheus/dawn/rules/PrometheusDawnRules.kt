@@ -6,8 +6,7 @@ package dev.cootshk.prometheus.dawn.rules
 import ing.prometheusreengineer.jsonproxy.Http.Req
 import ing.prometheusreengineer.jsonproxy.Match
 import ing.prometheusreengineer.jsonproxy.Rule
-import org.slf4j.Logger
-import org.slf4j.LoggerFactory
+import ing.prometheusreengineer.minecraft.log.Log
 
 // applied in order
 val rules =
@@ -28,7 +27,7 @@ operator fun <T> T?.unaryPlus() = mapOf("value" to this)
 abstract class BaseRule internal constructor(val match: (Req) -> Boolean) : Rule {
 
     val name: String = this.javaClass.simpleName
-    protected val logger: Logger = LoggerFactory.getLogger("PDRule_$name")
+    protected val log: Log = Log.get("dawn", "rules", name)
 
     override fun name() = name
 

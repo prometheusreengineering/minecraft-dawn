@@ -30,7 +30,6 @@ dependencies {
     // the game's, or the loader core's
     compileOnly("ing.prometheusreengineer.minecraft:minecraft-lib:${property("minecraft_lib_version")}")
     compileOnly("net.fabricmc:fabric-loader:${property("loader_version")}")
-    compileOnly("org.slf4j:slf4j-api:${property("slf4j_version")}")
     compileOnly("org.jetbrains:annotations:26.0.2")
 }
 

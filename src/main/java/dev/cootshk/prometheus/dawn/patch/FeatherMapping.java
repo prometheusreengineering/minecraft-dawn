@@ -1,5 +1,6 @@
 package dev.cootshk.prometheus.dawn.patch;
 
+import ing.prometheusreengineer.minecraft.log.Log;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -30,8 +31,6 @@ import ing.prometheusreengineer.jsonproxy.Json;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 /**
  * Where Dawn keeps the local player's equipped cosmetics, in names that are only
@@ -47,7 +46,7 @@ import org.slf4j.LoggerFactory;
 record FeatherMapping(String handlerClass, String equippedField, String cosmeticClass,
                       String localUuidMethod, String resolveSlugsMethod,
                       String injectorClass, List<String> injectorAccessors) {
-    private static final Logger logger = LoggerFactory.getLogger(FeatherMapping.class);
+    private static final Log log = Log.get("dawn", "FeatherMapping");
 
     FeatherMapping {
         injectorAccessors = List.copyOf(injectorAccessors);
@@ -255,7 +254,7 @@ record FeatherMapping(String handlerClass, String equippedField, String cosmetic
         String sha1 = sha1(jar);
         FeatherMapping stored = read(cache, sha1);
         if (stored != null && stored.fits(loader)) return stored;
-        if (stored != null) logger.atWarn().log("cached mapping no longer fits the client; rescanning");
+        if (stored != null) log.warn("cached mapping no longer fits the client; rescanning");
 
         FeatherMapping resolved = resolve(jar, loader);
         try {
@@ -266,7 +265,7 @@ record FeatherMapping(String handlerClass, String equippedField, String cosmetic
                     "resolveSlugsMethod", resolved.resolveSlugsMethod, "injectorClass", resolved.injectorClass,
                     "injectorAccessors", resolved.injectorAccessors)));
         } catch (Throwable t) {
-            logger.atError().log("could not cache mapping: {}", t);
+            log.error("could not cache mapping: %s", t);
         }
         return resolved;
     }

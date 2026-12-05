@@ -1,5 +1,6 @@
 package dev.cootshk.prometheus.dawn;
 
+import ing.prometheusreengineer.minecraft.log.Log;
 import dev.cootshk.prometheus.dawn.patch.CosmeticPinner;
 import dev.cootshk.prometheus.dawn.rules.PrometheusDawnRules;
 import ing.prometheusreengineer.jsonproxy.Captures;
@@ -9,8 +10,6 @@ import ing.prometheusreengineer.minecraft.patch.PatchContext;
 import ing.prometheusreengineer.minecraft.patch.PrometheusPatch;
 import ing.prometheusreengineer.minecraft.util.io.PathUtil;
 import ing.prometheusreengineer.minecraft.util.os.Env;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,7 +21,7 @@ import java.nio.file.Paths;
  * adapter used to run: Feather must find {@code DAWN_API_URL} pointing at the embedded proxy when it first reads it.
  */
 public final class PrometheusDawn implements PrometheusPatch {
-    private static final Logger logger = LoggerFactory.getLogger(PrometheusDawn.class);
+    private static final Log log = Log.get("dawn");
 
     @Override
     public void init(PatchContext context) {
@@ -31,19 +30,19 @@ public final class PrometheusDawn implements PrometheusPatch {
 
         PrometheusDawnConfig config = PrometheusDawnConfig.ConfigFactory.load();
         if (!config.enabled()) {
-            logger.atInfo().log("disabled (prometheus.dawn.enabled=false)");
+            log.info("disabled (prometheus.dawn.enabled=false)");
             return;
         }
         if (!startEmbedded(config)) {
-            logger.atWarn().log("not redirecting requests!");
+            log.warn("not redirecting requests!");
             return;
         }
 
         try {
             Env.setenv("DAWN_API_URL", config.url());
-            logger.atDebug().log("DAWN_API_URL={}", config.url());
+            log.debug("DAWN_API_URL=%s", config.url());
         } catch (Exception e) {
-            logger.atError().log("env patch failed: {}", e);
+            log.error("env patch failed: %s", e);
             return;
         }
 
@@ -66,10 +65,10 @@ public final class PrometheusDawn implements PrometheusPatch {
                 .rules(PrometheusDawnRules.getRules()));
             proxy.start();
             Runtime.getRuntime().addShutdownHook(new Thread(proxy::stop, "prometheus-dawn-proxy-shutdown"));
-            logger.atInfo().log("embedded proxy listening on port {}", proxy.port());
+            log.info("embedded proxy listening on port %s", proxy.port());
             return true;
         } catch (Throwable t) {
-            logger.atError().log("[dawn-proxy] embedded proxy failed to start: {}", t);
+            log.error("[dawn-proxy] embedded proxy failed to start: %s", t);
             return false;
         }
     }
@@ -83,9 +82,9 @@ public final class PrometheusDawn implements PrometheusPatch {
         try {
             PathUtil.copyMissingRecursively(old, folder);
             Files.move(old, old.resolveSibling("dawn.migrated"));
-            logger.atInfo().log("moved {} to {}", old, folder);
+            log.info("moved %s to %s", old, folder);
         } catch (Exception e) {
-            logger.atWarn().log("could not move {} to {}: {}", old, folder, e);
+            log.warn("could not move %s to %s: %s", old, folder, e);
         }
     }
 }
