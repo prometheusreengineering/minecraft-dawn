@@ -47,6 +47,8 @@ public final class CosmeticPinner {
     private static volatile PinnedMap equipped;
     /** How many cosmetics are currently pinned, so a retry only logs on a change. */
     private static volatile int applied = -1;
+    /** Why the pinner gave up, once it has; null while it's waiting or installed. */
+    private static volatile String failure;
 
     /** Begin watching for Dawn to come up. Safe to call before the client exists. */
     public static void start() {
@@ -66,6 +68,16 @@ public final class CosmeticPinner {
         READY.countDown();
     }
 
+    /** Whether the pinner holds Dawn's cosmetics map: Feather's names resolved and its handler was found. */
+    public static boolean isInstalled() {
+        return handler != null;
+    }
+
+    /** Why the pinner gave up, or null while it's waiting or once it's installed. */
+    public static String failure() {
+        return failure;
+    }
+
     /** The slugs the proxy is reporting as equipped. */
     public static void setEquipped(Collection<String> slugs) {
         desired = List.copyOf(slugs);
@@ -75,7 +87,8 @@ public final class CosmeticPinner {
     private static void run() {
         try {
             if (!READY.await(5, TimeUnit.MINUTES)) {
-                log.warn("loadout: not pinned, the catalog was not fetched within 5 minutes");
+                failure = "the catalog was not fetched within 5 minutes";
+                log.warn("loadout: not pinned, %s", failure);
                 return;
             }
             ClassLoader loader = CosmeticPinner.class.getClassLoader();
@@ -85,7 +98,8 @@ public final class CosmeticPinner {
 
             Object found = mapping.findHandler(loader);
             if (found == null) {
-                log.error("loadout: not pinned, dawn's cosmetics handler is not built");
+                failure = "dawn's cosmetics handler is not built";
+                log.error("loadout: not pinned, %s", failure);
                 return;
             }
 
@@ -100,6 +114,7 @@ public final class CosmeticPinner {
             // table may still be filling. Retry briefly rather than pin an empty loadout.
             for (int attempt = 0; attempt < 40 && !apply(); attempt++) Thread.sleep(250);
         } catch (Throwable t) {
+            failure = t.toString();
             log.error("loadout: not pinned, cosmetics won't show in game", t);
         }
     }

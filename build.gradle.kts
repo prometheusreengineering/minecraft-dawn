@@ -26,6 +26,8 @@ dependencies {
     shade("ing.prometheusreengineer:jsonproxy:${property("jsonproxy_version")}")
     shade("org.jetbrains.kotlinx:kotlinx-serialization-json:${property("serialization_version")}")
     shade(kotlin("stdlib"))
+    // the in-game checks (verity/VerityChecks), a no-op outside Verity
+    shade("ing.prometheusreengineer.verity:verity-api:${property("verity_api_version")}")
 
     // the game's, or the loader core's
     compileOnly("ing.prometheusreengineer.minecraft:minecraft-lib:${property("minecraft_lib_version")}")
@@ -57,6 +59,7 @@ tasks.shadowJar {
     relocate("kotlin", "$shadow.kotlin")
     relocate("kotlinx", "$shadow.kotlinx")
     relocate("ing.prometheusreengineer.jsonproxy", "$shadow.jsonproxy")
+    relocate("ing.prometheusreengineer.verity.api", "$shadow.verity")
     exclude("org/jetbrains/annotations/**", "org/intellij/**", "META-INF/maven/**", "**/module-info.class")
 }
 

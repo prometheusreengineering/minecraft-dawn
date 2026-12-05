@@ -5,6 +5,7 @@ import ing.prometheusreengineer.jsonproxy.Config;
 import ing.prometheusreengineer.jsonproxy.ProxyServer;
 import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner;
 import ing.prometheusreengineer.minecraft.dawn.rules.PrometheusDawnRules;
+import ing.prometheusreengineer.minecraft.dawn.verity.VerityChecks;
 import ing.prometheusreengineer.minecraft.log.Log;
 import ing.prometheusreengineer.minecraft.patch.PatchContext;
 import ing.prometheusreengineer.minecraft.patch.PrometheusPatch;
@@ -32,10 +33,12 @@ public final class PrometheusDawn implements PrometheusPatch {
         PrometheusDawnConfig config = PrometheusDawnConfig.ConfigFactory.load();
         if (!config.enabled()) {
             log.info("patch: disabled by prometheus.dawn.enabled=false");
+            VerityChecks.notStarted("disabled by prometheus.dawn.enabled=false");
             return;
         }
         if (!startEmbedded(config)) {
             log.warn("patch: not redirecting, feather talks to dawn's servers");
+            VerityChecks.notStarted("the proxy did not start");
             return;
         }
 
@@ -44,6 +47,7 @@ public final class PrometheusDawn implements PrometheusPatch {
             log.info("DAWN_API_URL: set to %s", config.url());
         } catch (Exception e) {
             log.error("DAWN_API_URL: could not set, feather talks to dawn's servers", e);
+            VerityChecks.notStarted("could not set DAWN_API_URL: " + e);
             return;
         }
 
@@ -52,6 +56,7 @@ public final class PrometheusDawn implements PrometheusPatch {
         }
         log.info("patch: initialized on %s, core %s, loadout pinning %s", context.platform(), context.coreVersion(),
                 config.pin() ? "on" : "off");
+        VerityChecks.start(config.url(), config.pin());
     }
 
     private static boolean startEmbedded(PrometheusDawnConfig config) {
