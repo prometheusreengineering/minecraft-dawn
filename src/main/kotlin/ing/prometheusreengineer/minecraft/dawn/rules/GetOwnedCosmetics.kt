@@ -6,7 +6,6 @@ package ing.prometheusreengineer.minecraft.dawn.rules
 import ing.prometheusreengineer.jsonproxy.Http.Req
 import ing.prometheusreengineer.jsonproxy.Http.Res
 import ing.prometheusreengineer.minecraft.dawn.ext.wait
-import kotlin.collections.map
 
 object GetOwnedCosmetics : BaseRule(get("/cosmetics/owned")) {
     override fun transform(req: Req, res: Res): Res {

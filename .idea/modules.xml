@@ -3,7 +3,6 @@
   <component name="ProjectModuleManager">
     <modules>
       <module fileurl="file://$PROJECT_DIR$/.idea/modules/prometheus-dawn.main.iml" filepath="$PROJECT_DIR$/.idea/modules/prometheus-dawn.main.iml" />
-      <module fileurl="file://$PROJECT_DIR$/.idea/modules/prometheus-dawn.test.iml" filepath="$PROJECT_DIR$/.idea/modules/prometheus-dawn.test.iml" />
     </modules>
   </component>
 </project>

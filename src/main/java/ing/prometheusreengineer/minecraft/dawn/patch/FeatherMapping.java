@@ -1,6 +1,11 @@
 package ing.prometheusreengineer.minecraft.dawn.patch;
 
+import ing.prometheusreengineer.jsonproxy.Json;
 import ing.prometheusreengineer.minecraft.log.Log;
+import org.jetbrains.annotations.Contract;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
@@ -26,11 +31,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
-
-import ing.prometheusreengineer.jsonproxy.Json;
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Where Dawn keeps the local player's equipped cosmetics, in names that are only

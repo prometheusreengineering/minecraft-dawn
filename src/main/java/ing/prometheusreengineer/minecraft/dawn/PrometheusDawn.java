@@ -1,11 +1,11 @@
 package ing.prometheusreengineer.minecraft.dawn;
 
-import ing.prometheusreengineer.minecraft.log.Log;
-import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner;
-import ing.prometheusreengineer.minecraft.dawn.rules.PrometheusDawnRules;
 import ing.prometheusreengineer.jsonproxy.Captures;
 import ing.prometheusreengineer.jsonproxy.Config;
 import ing.prometheusreengineer.jsonproxy.ProxyServer;
+import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner;
+import ing.prometheusreengineer.minecraft.dawn.rules.PrometheusDawnRules;
+import ing.prometheusreengineer.minecraft.log.Log;
 import ing.prometheusreengineer.minecraft.patch.PatchContext;
 import ing.prometheusreengineer.minecraft.patch.PrometheusPatch;
 import ing.prometheusreengineer.minecraft.util.io.PathUtil;

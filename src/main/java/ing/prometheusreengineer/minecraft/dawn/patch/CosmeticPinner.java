@@ -1,6 +1,11 @@
 package ing.prometheusreengineer.minecraft.dawn.patch;
 
+import ing.prometheusreengineer.minecraft.dawn.DawnFolder;
 import ing.prometheusreengineer.minecraft.log.Log;
+import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
+import org.jetbrains.annotations.NotNull;
+
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -14,11 +19,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import java.util.zip.ZipFile;
-
-import ing.prometheusreengineer.minecraft.dawn.DawnFolder;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
-import org.jetbrains.annotations.NotNull;
 
 /**
  * Makes the local player's spoofed loadout render in game.

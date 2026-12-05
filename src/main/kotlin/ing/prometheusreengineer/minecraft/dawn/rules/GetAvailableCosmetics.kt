@@ -7,7 +7,7 @@ import ing.prometheusreengineer.jsonproxy.Http.Exchange
 import ing.prometheusreengineer.jsonproxy.Json
 import ing.prometheusreengineer.minecraft.dawn.ext.notifyAll
 import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner
-import java.util.Collections
+import java.util.*
 
 @Suppress("UNCHECKED_CAST")
 object GetAvailableCosmetics : BaseRule(get("/cosmetics/catalog")) {
