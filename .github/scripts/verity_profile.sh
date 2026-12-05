@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Points verity.json's games at this checkout's jars. Run from the repository root, with build/libs (the patch) and
-# loader/ (stage 0, the core and patches.json, from the build job) already downloaded.
+# Points a profile's games (verity.json, or the one given) at this checkout's jars. Run from the repository root, with
+# build/libs (the patch) and loader/ (stage 0, the core and patches.json, from the build job) already downloaded.
 #
 # The game only gets stage 0 and Dawn Loader (verity.json's mods); the core and the patch come from the paths below, as
 # -Dprometheus.core.path and -Dprometheus.patch.minecraft-dawn.path, and the core reads patches.json from the
 # prometheus folder's cache, offline, so a run never asks GitHub for anything.
 set -euo pipefail
+profile="${1:-verity.json}"
 
 # a path Java on Windows reads too (D:/a/..., not /d/a/...)
 root="$(cygpath -m "$PWD" 2>/dev/null || pwd)"
@@ -23,5 +24,5 @@ jq --arg folder "$folder" \
         "-Dprometheus.offline=true",
         "-Dprometheus.core.path=" + $core,
         "-Dprometheus.patch.minecraft-dawn.path=" + $patch
-      ]' verity.json > profile.json
-mv profile.json verity.json
+      ]' "$profile" > profile.json
+mv profile.json "$profile"

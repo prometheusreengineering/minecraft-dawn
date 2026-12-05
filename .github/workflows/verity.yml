@@ -3,8 +3,10 @@ name: Verity
 # Builds the patch, then boots it with Dawn Loader standalone on a few Minecraft versions, headless on Linux and
 # Windows, with Verity, and checks in game that the patch works (verity/VerityChecks.java).
 #
-# No client signs in: Verity's offline account, so Dawn runs without a Dawn login and only its anonymous requests are
-# checked. This workflow needs no account, no token and no environment.
+# The games use Verity's offline account, so no client signs in to Microsoft. The verity jobs run Dawn without a Dawn
+# login and check its anonymous requests. The replay job signs Dawn in to a recorded session of the test account
+# (minecraft-dawn-data's snapshot, played back on loopback) and checks the wardrobe. This workflow needs no account, no
+# token and no environment.
 
 on:
   push:
@@ -188,3 +190,41 @@ jobs:
         with:
           profile: verity.json
           job: ${{ toJSON(matrix) }}
+
+  # Signed in, against a recording: dawn-replay serves the test account's session, sanitized, from
+  # minecraft-dawn-data's snapshot branch on 127.0.0.1:443, and replay-agent sends the game's api.dawn.gg there. No
+  # secret is involved: the recording holds no token, and Dawn gets the replay's own test token.
+  replay:
+    name: Replay (signed in)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-dawn
+          path: build/libs
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-loader
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Start the recorded Dawn backend
+        run: |
+          # Dawn's websocket only connects to port 443.
+          sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443
+          .github/scripts/replay_start.sh
+          .github/scripts/verity_profile.sh verity-replay.json
+      - name: Run Verity
+        uses: prometheusreengineering/verity@v1
+        with:
+          profile: verity-replay.json
+          report-dir: verity-replay-report
+      - name: Stop the replay
+        if: always()
+        run: .github/scripts/replay_stop.sh
