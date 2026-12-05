@@ -20,6 +20,7 @@ private constructor(
     private val prefix: String = "/v2",
     private val verbose: Boolean = false,
     private val pin: Boolean = true,
+    private val launcherIpc: Boolean = false,
 ) {
 
     fun port() = property("port", port)
@@ -38,6 +39,12 @@ private constructor(
 
     fun pin() = property("pin", pin)
 
+    /**
+     * Keep the game's link to Dawn's launcher. Off by default: with it, the game hands the wardrobe
+     * to the launcher, whose wardrobe talks to Dawn's servers, not the proxy.
+     */
+    fun launcherIpc() = property("launcherIpc", launcherIpc)
+
     // don't save this one
     fun enabled() = property("enabled", true)
 
@@ -48,7 +55,7 @@ private constructor(
     }
 
     override fun toString() =
-        "PrometheusDawnConfig(port=$port, url=$url, upstream=$upstream, prefix=$prefix, verbose=$verbose, pin=$pin)"
+        "PrometheusDawnConfig(port=$port, url=$url, upstream=$upstream, prefix=$prefix, verbose=$verbose, pin=$pin, launcherIpc=$launcherIpc)"
 
     companion object ConfigFactory {
         private inline fun <reified T> property(name: String, stored: T): T {

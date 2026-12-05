@@ -26,6 +26,8 @@ import java.nio.file.Paths;
 public final class PrometheusDawn implements PrometheusPatch {
     private static final Log log = Log.get("dawn");
     private static final Log proxyLog = Log.get("dawn", "proxy");
+    /** Set by Dawn's launcher on the games it starts; read by Dawn's client. */
+    public static final String LAUNCHER_IPC = "dawn.ipc.enabled";
 
     @Override
     public void init(PatchContext context) {
@@ -55,12 +57,32 @@ public final class PrometheusDawn implements PrometheusPatch {
             return;
         }
 
+        boolean launched = unlinkLauncher(config);
         if (config.pin()) {
             CosmeticPinner.start();
         }
         log.info("patch: initialized on %s, core %s, loadout pinning %s", context.platform(), context.coreVersion(),
                 config.pin() ? "on" : "off");
-        VerityChecks.start(url, config.pin());
+        VerityChecks.start(url, config.pin(), launched && !config.launcherIpc());
+    }
+
+    /**
+     * Dawn's launcher starts the game with {@code dawn.ipc.enabled=true}, and the game then hands the wardrobe (and the
+     * store, chat, profiles...) to the launcher, whose wardrobe talks to Dawn's servers, not the proxy. Turned off, the
+     * game runs as with Dawn Loader standalone: it opens its own wardrobe, through the proxy, and has no link to the
+     * launcher. Runs before Dawn reads it ({@code LauncherNavigator}, built when Dawn starts).
+     *
+     * @return whether the launcher started the game
+     */
+    static boolean unlinkLauncher(PrometheusDawnConfig config) {
+        if (!Boolean.getBoolean(LAUNCHER_IPC)) return false;
+        if (config.launcherIpc()) {
+            log.info("launcher: link kept (prometheus.dawn.launcherIpc=true), the wardrobe opens in the launcher");
+        } else {
+            System.setProperty(LAUNCHER_IPC, "false");
+            log.info("launcher: link off, the wardrobe opens in game (prometheus.dawn.launcherIpc=true keeps it)");
+        }
+        return true;
     }
 
     /**

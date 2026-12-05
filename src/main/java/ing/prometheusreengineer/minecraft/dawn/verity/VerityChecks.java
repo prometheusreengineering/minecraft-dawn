@@ -1,5 +1,6 @@
 package ing.prometheusreengineer.minecraft.dawn.verity;
 
+import ing.prometheusreengineer.minecraft.dawn.PrometheusDawn;
 import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner;
 import ing.prometheusreengineer.minecraft.dawn.rules.GetAvailableCosmetics;
 import ing.prometheusreengineer.verity.api.Verity;
@@ -11,7 +12,8 @@ import java.util.concurrent.TimeUnit;
  * <br>
  * Verity plays with an offline account, so Dawn runs without a Dawn login: it fetches its catalog anonymously but never
  * asks for owned or equipped cosmetics. What's checked is what that run does: the patch started, {@code DAWN_API_URL}
- * points at the proxy, the catalog came through the proxy and was unlocked, and the pinner found Dawn's cosmetics map
+ * points at the proxy, the launcher link is off (the game starts with {@code dawn.ipc.enabled=true}, as from Dawn's
+ * launcher), the catalog came through the proxy and was unlocked, and the pinner found Dawn's cosmetics map
  * in the Feather build Dawn Loader downloaded (the reflection a Dawn update is most likely to break).
  */
 public final class VerityChecks {
@@ -22,12 +24,18 @@ public final class VerityChecks {
     private static final String TIMEOUT = "prometheus.verity.timeout";
 
     /** The patch is up: checks the environment now, and the rest as Dawn comes up, on a thread of its own. */
-    public static void start(String apiUrl, boolean pin) {
+    public static void start(String apiUrl, boolean pin, boolean unlinked) {
         if (!Verity.isActive()) return;
         Verity.pass("dawn patch initialized");
         Verity.test("DAWN_API_URL points at the proxy", () -> {
             String actual = System.getenv("DAWN_API_URL");
             if (!apiUrl.equals(actual)) throw new AssertionError("DAWN_API_URL is " + actual + ", not " + apiUrl);
+        });
+        // verity.json starts the game with dawn.ipc.enabled=true, as Dawn's launcher does
+        Verity.test("the launcher link is off, so the wardrobe opens in game", () -> {
+            String actual = System.getProperty(PrometheusDawn.LAUNCHER_IPC);
+            if (!unlinked || !"false".equals(actual))
+                throw new AssertionError(PrometheusDawn.LAUNCHER_IPC + " is " + actual + ", not false");
         });
         Thread thread = new Thread(() -> waitForDawn(pin), "prometheus-dawn-verity");
         thread.setDaemon(true);

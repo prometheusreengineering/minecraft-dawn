@@ -16,6 +16,11 @@ Settings are in `<prometheus folder>/dawn/config.json` (`%APPDATA%/.minecraft/pr
 `-Dprometheus.dawn.<name>=<value>` / `PROMETHEUS_DAWN_<NAME>`. Older versions kept them in the instance's
 `prometheus/dawn`; they're moved over once.
 
+Started from Dawn's launcher, the game would hand the wardrobe to the launcher, whose wardrobe talks to Dawn's servers
+and not this patch. So the patch turns the game's link to the launcher off (`dawn.ipc.enabled`), and the game runs as it
+does with Dawn Loader standalone: the wardrobe, store, chat and profiles open in game, and the launcher doesn't see what
+the game does. `-Dprometheus.dawn.launcherIpc=true` keeps the link, without the patched wardrobe.
+
 
 ## Development
 
@@ -26,7 +31,8 @@ instance's `mods` and start the game with `-Dprometheus.patch.minecraft-dawn.pat
 The `Verity` workflow boots the patch with [Dawn Loader standalone](https://cdn.dawn.gg/files/standalone/libraries/dawn-standalone.jar)
 and Fabric API on a few Minecraft versions, headless on Linux and Windows, with
 [Verity](https://github.com/prometheusreengineering/verity). Its offline account has no Dawn login, so
-`verity/VerityChecks` checks what Dawn does anonymously: the proxy takes its requests and unlocks the catalog, and the
+`verity/VerityChecks` checks what Dawn does anonymously: the launcher link is off (the games start with
+`dawn.ipc.enabled=true`, as the launcher's do), the proxy takes its requests and unlocks the catalog, and the
 pinner finds Dawn's cosmetics map in the client Dawn Loader downloaded (it fails when a Dawn update moves it). It runs
 daily too, since Dawn Loader always downloads Dawn's newest client. To run it locally, put the loader's stage 0 jar,
 core and `patches.json` in `loader/` and Dawn Loader in `deps/`, then `.github/scripts/verity_profile.sh` and
