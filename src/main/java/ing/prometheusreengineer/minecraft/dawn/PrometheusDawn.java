@@ -12,6 +12,8 @@ import ing.prometheusreengineer.minecraft.patch.PrometheusPatch;
 import ing.prometheusreengineer.minecraft.util.io.PathUtil;
 import ing.prometheusreengineer.minecraft.util.os.Env;
 
+import java.io.IOException;
+import java.net.BindException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -36,15 +38,17 @@ public final class PrometheusDawn implements PrometheusPatch {
             VerityChecks.notStarted("disabled by prometheus.dawn.enabled=false");
             return;
         }
-        if (!startEmbedded(config)) {
+        int port = startEmbedded(config);
+        if (port < 0) {
             log.warn("patch: not redirecting, feather talks to dawn's servers");
             VerityChecks.notStarted("the proxy did not start");
             return;
         }
 
+        String url = config.url(port);
         try {
-            Env.setenv("DAWN_API_URL", config.url());
-            log.info("DAWN_API_URL: set to %s", config.url());
+            Env.setenv("DAWN_API_URL", url);
+            log.info("DAWN_API_URL: set to %s", url);
         } catch (Exception e) {
             log.error("DAWN_API_URL: could not set, feather talks to dawn's servers", e);
             VerityChecks.notStarted("could not set DAWN_API_URL: " + e);
@@ -56,29 +60,46 @@ public final class PrometheusDawn implements PrometheusPatch {
         }
         log.info("patch: initialized on %s, core %s, loadout pinning %s", context.platform(), context.coreVersion(),
                 config.pin() ? "on" : "off");
-        VerityChecks.start(config.url(), config.pin());
+        VerityChecks.start(url, config.pin());
     }
 
-    private static boolean startEmbedded(PrometheusDawnConfig config) {
+    /**
+     * Starts the proxy on the configured port, or on any free one when that's taken (another game with this patch is
+     * running, say): Feather is pointed at whichever it got.
+     *
+     * @return the port it listens on, or -1 if it didn't start
+     */
+    private static int startEmbedded(PrometheusDawnConfig config) {
         Captures.writeToDisk(true);
         Captures.directory(DawnFolder.resolve("captures"));
 
         try {
-            ProxyServer proxy = new ProxyServer(new Config()
-                .label("prometheus_dawn")
-                .port(config.port())
-                .upstream(config.upstream())
-                .routePrefix(config.prefix())
-                .verbose(config.verbose())
-                .rules(PrometheusDawnRules.getRules()));
-            proxy.start();
+            ProxyServer proxy;
+            try {
+                proxy = startProxy(config, config.port());
+            } catch (BindException e) {
+                proxy = startProxy(config, 0);
+                proxyLog.info("proxy: port %d is taken (another game?), using %d", config.port(), proxy.port());
+            }
             Runtime.getRuntime().addShutdownHook(new Thread(proxy::stop, "prometheus-dawn-proxy-shutdown"));
             proxyLog.info("proxy: listening on port %s, upstream %s", proxy.port(), config.upstream());
-            return true;
+            return proxy.port();
         } catch (Throwable t) {
             proxyLog.error("proxy: could not start", t);
-            return false;
+            return -1;
         }
+    }
+
+    private static ProxyServer startProxy(PrometheusDawnConfig config, int port) throws IOException {
+        ProxyServer proxy = new ProxyServer(new Config()
+            .label("prometheus_dawn")
+            .port(port)
+            .upstream(config.upstream())
+            .routePrefix(config.prefix())
+            .verbose(config.verbose())
+            .rules(PrometheusDawnRules.getRules()));
+        proxy.start();
+        return proxy;
     }
 
     /**

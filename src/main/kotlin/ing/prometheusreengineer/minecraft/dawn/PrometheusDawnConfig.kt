@@ -24,7 +24,11 @@ private constructor(
 
     fun port() = property("port", port)
 
-    fun url() = property("url", url) ?: "http://localhost:$port$prefix"
+    /**
+     * The URL Feather is pointed at: the configured one, else the proxy on [port], where it really
+     * listens.
+     */
+    fun url(port: Int) = property("url", url) ?: "http://localhost:$port${prefix()}"
 
     fun upstream() = property("upstream", upstream)
 
