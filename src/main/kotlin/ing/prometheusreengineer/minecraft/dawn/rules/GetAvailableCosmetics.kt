@@ -8,6 +8,7 @@ import ing.prometheusreengineer.jsonproxy.Json
 import ing.prometheusreengineer.minecraft.dawn.ext.notifyAll
 import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner
 import java.util.*
+import java.util.concurrent.ConcurrentHashMap
 
 @Suppress("UNCHECKED_CAST")
 object GetAvailableCosmetics : BaseRule(get("/cosmetics/catalog")) {
@@ -18,12 +19,20 @@ object GetAvailableCosmetics : BaseRule(get("/cosmetics/catalog")) {
             for (item in items) {
                 val id: String = Json.get(item, "id.value") as String
                 _cosmetics.add(id)
+                (Json.get(item, "type") as? String)?.let { _types[id] = it }
             }
             log.info("catalog: %d cosmetic(s) received, all unlocked", items.size)
         } else log.error("catalog: not a JSON object, nothing unlocked")
         synchronized(cosmetics) { cosmetics.notifyAll() }
         CosmeticPinner.featherReady()
     }
+
+    private val _types = ConcurrentHashMap<String, String>()
+
+    /**
+     * Each cosmetic's type (its loadout slot, such as COSMETIC_TYPE_HAT), as the catalog gives it.
+     */
+    val types: Map<String, String> = Collections.unmodifiableMap(_types)
 
     private val _cosmetics = mutableSetOf<String>()
     // immutable set

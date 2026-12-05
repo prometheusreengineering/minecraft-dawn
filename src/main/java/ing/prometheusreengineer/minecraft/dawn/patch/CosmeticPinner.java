@@ -73,6 +73,11 @@ public final class CosmeticPinner {
         return handler != null;
     }
 
+    /** How many cosmetics are pinned on the local player now: 0 until the first loadout resolves. */
+    public static int pinned() {
+        return Math.max(applied, 0);
+    }
+
     /** Why the pinner gave up, or null while it's waiting or once it's installed. */
     public static String failure() {
         return failure;
