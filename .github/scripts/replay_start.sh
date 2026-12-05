@@ -3,8 +3,9 @@
 #
 # It downloads minecraft-dawn-data's snapshot (the test account's session, sanitized, with dawn-replay and
 # replay-agent) into replay/, unless replay/ already holds it, starts dawn-replay serve on 127.0.0.1:443 in the
-# background, and writes into verity-replay.json the replay's CA, the Dawn user it signs in as, and its test token
-# (DAWN_ACCESS_TOKEN). Then run .github/scripts/verity_profile.sh verity-replay.json for the loader's paths. Don't
+# background, and writes into verity-replay.json the replay's CA, the Dawn user it signs in as, its test token
+# (DAWN_ACCESS_TOKEN), and the targets the snapshot was recorded on (its manifest.json): Dawn Loader asks api.dawn.gg
+# for a manifest per Minecraft version before it loads Dawn, and the recording only has its own target's. Then run .github/scripts/verity_profile.sh verity-replay.json for the loader's paths. Don't
 # commit the rewritten profile.
 #
 # Requests the recording couldn't answer are listed in replay/unanswered.txt; .github/scripts/replay_stop.sh stops it.
@@ -56,8 +57,10 @@ user="$(jq -r 'select(.type == "http" and (.path | startswith("/v2/profile/me"))
   replay/published.jsonl | head -1)"
 [ -n "$user" ] && [ "$user" != null ] || { echo "the recording has no profile" >&2; exit 1; }
 
-jq --arg ca "$ca" --arg user "$user" --arg token "$token" \
+jq --arg ca "$ca" --arg user "$user" --arg token "$token" --argjson targets "$(jq -c .targets replay/manifest.json)" \
    '.jvm.args += ["-Dprometheus.replay.ca=" + $ca, "-Dprometheus.verity.dawnUser=" + $user]
-    | .game.env.DAWN_ACCESS_TOKEN = $token' "$profile" > replay/profile.json
+    | .game.env.DAWN_ACCESS_TOKEN = $token
+    | .targets = $targets' "$profile" > replay/profile.json
 mv replay/profile.json "$profile"
-echo "dawn-replay serves api.dawn.gg on 127.0.0.1:443 as user $user"
+echo "dawn-replay serves api.dawn.gg on 127.0.0.1:443 as user $user," \
+  "for $(jq -r '[.targets[] | .minecraft + "-" + .loader] | join(", ")' "$profile")"
