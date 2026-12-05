@@ -51,7 +51,6 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-          cache: maven
       - uses: gradle/actions/setup-gradle@v6
       - name: Build
         run: ./gradlew --no-daemon build
