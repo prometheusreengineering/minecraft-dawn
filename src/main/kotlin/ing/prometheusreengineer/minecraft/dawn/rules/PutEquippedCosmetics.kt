@@ -1,13 +1,13 @@
 @file:JvmMultifileClass
 @file:JvmName("PrometheusDawnRules")
 
-package dev.cootshk.prometheus.dawn.rules
+package ing.prometheusreengineer.minecraft.dawn.rules
 
-import dev.cootshk.prometheus.dawn.DawnFolder
-import dev.cootshk.prometheus.dawn.patch.CosmeticPinner
 import ing.prometheusreengineer.jsonproxy.Captures
 import ing.prometheusreengineer.jsonproxy.Http.*
 import ing.prometheusreengineer.jsonproxy.Json
+import ing.prometheusreengineer.minecraft.dawn.DawnFolder
+import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner
 import kotlin.collections.forEach
 import kotlin.io.path.*
 import kotlin.time.Clock

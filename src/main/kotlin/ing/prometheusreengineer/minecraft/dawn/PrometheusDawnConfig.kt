@@ -1,4 +1,4 @@
-package dev.cootshk.prometheus.dawn
+package ing.prometheusreengineer.minecraft.dawn
 
 import kotlin.io.path.*
 import kotlinx.serialization.ExperimentalSerializationApi

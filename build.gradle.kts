@@ -17,7 +17,7 @@ repositories {
     maven("https://maven.fabricmc.net/") { name = "FabricMC" }
 }
 
-// Bundled into the jar and renamed under dev.cootshk.prometheus.dawn.shadow: the Prometheus loader adds the jar to the
+// Bundled into the jar and renamed under ing.prometheusreengineer.minecraft.dawn.shadow: the Prometheus loader adds the jar to the
 // class path as it is (nested jars aren't loaded), and Feather doesn't bring Kotlin.
 val shade: Configuration by configurations.creating
 configurations.implementation { extendsFrom(shade) }
@@ -53,7 +53,7 @@ tasks.withType<JavaCompile>().configureEach {
 tasks.shadowJar {
     archiveClassifier.set("")
     configurations = listOf(shade)
-    val shadow = "dev.cootshk.prometheus.dawn.shadow"
+    val shadow = "ing.prometheusreengineer.minecraft.dawn.shadow"
     relocate("kotlin", "$shadow.kotlin")
     relocate("kotlinx", "$shadow.kotlinx")
     relocate("ing.prometheusreengineer.jsonproxy", "$shadow.jsonproxy")

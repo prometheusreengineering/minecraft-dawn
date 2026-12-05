@@ -1,4 +1,4 @@
-package dev.cootshk.prometheus.dawn;
+package ing.prometheusreengineer.minecraft.dawn;
 
 import java.nio.file.Path;
 import java.nio.file.Paths;

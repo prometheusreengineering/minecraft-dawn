@@ -1,4 +1,4 @@
-package dev.cootshk.prometheus.dawn.patch;
+package ing.prometheusreengineer.minecraft.dawn.patch;
 
 import ing.prometheusreengineer.minecraft.log.Log;
 import java.io.IOException;
@@ -15,7 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import java.util.zip.ZipFile;
 
-import dev.cootshk.prometheus.dawn.DawnFolder;
+import ing.prometheusreengineer.minecraft.dawn.DawnFolder;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.loader.api.ModContainer;
 import org.jetbrains.annotations.NotNull;

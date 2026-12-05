@@ -1,12 +1,12 @@
 @file:JvmMultifileClass
 @file:JvmName("PrometheusDawnRules")
 
-package dev.cootshk.prometheus.dawn.rules
+package ing.prometheusreengineer.minecraft.dawn.rules
 
-import dev.cootshk.prometheus.dawn.ext.notifyAll
-import dev.cootshk.prometheus.dawn.patch.CosmeticPinner
 import ing.prometheusreengineer.jsonproxy.Http.Exchange
 import ing.prometheusreengineer.jsonproxy.Json
+import ing.prometheusreengineer.minecraft.dawn.ext.notifyAll
+import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner
 import java.util.Collections
 
 @Suppress("UNCHECKED_CAST")

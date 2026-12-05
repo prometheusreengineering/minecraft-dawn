@@ -1,7 +1,7 @@
 @file:JvmMultifileClass
 @file:JvmName("PrometheusDawnRules")
 
-package dev.cootshk.prometheus.dawn.rules
+package ing.prometheusreengineer.minecraft.dawn.rules
 
 import ing.prometheusreengineer.jsonproxy.Captures
 import ing.prometheusreengineer.jsonproxy.Http.Exchange

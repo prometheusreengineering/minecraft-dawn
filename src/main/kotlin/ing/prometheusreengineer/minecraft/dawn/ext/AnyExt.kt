@@ -1,6 +1,6 @@
 @file:Suppress("PLATFORM_CLASS_MAPPED_TO_KOTLIN")
 
-package dev.cootshk.prometheus.dawn.ext
+package ing.prometheusreengineer.minecraft.dawn.ext
 
 fun Any.wait(timeout: Long) = (this as Object).wait(timeout)
 

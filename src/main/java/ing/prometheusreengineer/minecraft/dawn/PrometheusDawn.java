@@ -1,8 +1,8 @@
-package dev.cootshk.prometheus.dawn;
+package ing.prometheusreengineer.minecraft.dawn;
 
 import ing.prometheusreengineer.minecraft.log.Log;
-import dev.cootshk.prometheus.dawn.patch.CosmeticPinner;
-import dev.cootshk.prometheus.dawn.rules.PrometheusDawnRules;
+import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner;
+import ing.prometheusreengineer.minecraft.dawn.rules.PrometheusDawnRules;
 import ing.prometheusreengineer.jsonproxy.Captures;
 import ing.prometheusreengineer.jsonproxy.Config;
 import ing.prometheusreengineer.jsonproxy.ProxyServer;

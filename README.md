@@ -20,7 +20,7 @@ Settings are in `<prometheus folder>/dawn/config.json` (`%APPDATA%/.minecraft/pr
 ## Development
 
 `./gradlew build` writes `build/libs/prometheus-dawn-<version>.jar`, with jsonproxy, Kotlin and kotlinx.serialization
-inside, renamed under `dev.cootshk.prometheus.dawn.shadow`. To run it, put the loader's stage 0 jar in a Feather
+inside, renamed under `ing.prometheusreengineer.minecraft.dawn.shadow`. To run it, put the loader's stage 0 jar in a Feather
 instance's `mods` and start the game with `-Dprometheus.patch.minecraft-dawn.path=<that jar>`.
 
 Install `ktfmt` via your package manager of choice

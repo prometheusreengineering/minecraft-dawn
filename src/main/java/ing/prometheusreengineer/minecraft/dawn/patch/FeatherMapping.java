@@ -1,4 +1,4 @@
-package dev.cootshk.prometheus.dawn.patch;
+package ing.prometheusreengineer.minecraft.dawn.patch;
 
 import ing.prometheusreengineer.minecraft.log.Log;
 import java.io.IOException;

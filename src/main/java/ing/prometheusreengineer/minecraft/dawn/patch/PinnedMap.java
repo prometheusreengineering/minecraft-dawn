@@ -1,4 +1,4 @@
-package dev.cootshk.prometheus.dawn.patch;
+package ing.prometheusreengineer.minecraft.dawn.patch;
 
 import org.jetbrains.annotations.NotNullByDefault;
 import org.jetbrains.annotations.Nullable;

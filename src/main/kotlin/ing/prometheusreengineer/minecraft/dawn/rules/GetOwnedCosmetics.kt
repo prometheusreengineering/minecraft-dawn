@@ -1,11 +1,11 @@
 @file:JvmMultifileClass
 @file:JvmName("PrometheusDawnRules")
 
-package dev.cootshk.prometheus.dawn.rules
+package ing.prometheusreengineer.minecraft.dawn.rules
 
-import dev.cootshk.prometheus.dawn.ext.wait
 import ing.prometheusreengineer.jsonproxy.Http.Req
 import ing.prometheusreengineer.jsonproxy.Http.Res
+import ing.prometheusreengineer.minecraft.dawn.ext.wait
 import kotlin.collections.map
 
 object GetOwnedCosmetics : BaseRule(get("/cosmetics/owned")) {
