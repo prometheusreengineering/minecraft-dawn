@@ -75,17 +75,17 @@ public final class CosmeticPinner {
     private static void run() {
         try {
             if (!READY.await(5, TimeUnit.MINUTES)) {
-                log.warn("the catalogue was not fetched");
+                log.warn("loadout: not pinned, the catalog was not fetched within 5 minutes");
                 return;
             }
             ClassLoader loader = CosmeticPinner.class.getClassLoader();
             Path jar = featherJar();
             FeatherMapping mapping = FeatherMapping.loadOrResolve(jar, cache(), loader);
-            log.info("resolved %s from %s", mapping, jar.getFileName());
+            log.info("feather mapping: %s, from %s", mapping, jar.getFileName());
 
             Object found = mapping.findHandler(loader);
             if (found == null) {
-                log.error("dawn's cosmetics handler is not built");
+                log.error("loadout: not pinned, dawn's cosmetics handler is not built");
                 return;
             }
 
@@ -100,7 +100,7 @@ public final class CosmeticPinner {
             // table may still be filling. Retry briefly rather than pin an empty loadout.
             for (int attempt = 0; attempt < 40 && !apply(); attempt++) Thread.sleep(250);
         } catch (Throwable t) {
-            log.error("could not pin the loadout, cosmetics won't show in game", t);
+            log.error("loadout: not pinned, cosmetics won't show in game", t);
         }
     }
 
@@ -115,11 +115,11 @@ public final class CosmeticPinner {
             equipped.pin(uuid, cosmetics.isEmpty() ? null : cosmetics);
             if (cosmetics.size() != applied) {
                 applied = cosmetics.size();
-                log.info("pinned %d of %d cosmetic(s) on %s", cosmetics.size(), desired.size(), uuid);
+                log.info("loadout: pinned %d of %d cosmetic(s) on %s", cosmetics.size(), desired.size(), uuid);
             }
             return cosmetics.size() == desired.size();
         } catch (Throwable t) {
-            log.info("could not apply the loadout: %s", t.toString());
+            log.warn("loadout: could not apply: %s", t.toString());
             return true;                    // broken rather than pending; stop retrying
         }
     }

@@ -254,7 +254,7 @@ record FeatherMapping(String handlerClass, String equippedField, String cosmetic
         String sha1 = sha1(jar);
         FeatherMapping stored = read(cache, sha1);
         if (stored != null && stored.fits(loader)) return stored;
-        if (stored != null) log.warn("cached mapping no longer fits the client; rescanning");
+        if (stored != null) log.info("feather mapping: the cached one no longer fits the client, rescanning");
 
         FeatherMapping resolved = resolve(jar, loader);
         try {
@@ -265,7 +265,7 @@ record FeatherMapping(String handlerClass, String equippedField, String cosmetic
                     "resolveSlugsMethod", resolved.resolveSlugsMethod, "injectorClass", resolved.injectorClass,
                     "injectorAccessors", resolved.injectorAccessors)));
         } catch (Throwable t) {
-            log.error("could not cache the mapping", t);
+            log.warn("feather mapping: could not cache: %s", t.toString());
         }
         return resolved;
     }

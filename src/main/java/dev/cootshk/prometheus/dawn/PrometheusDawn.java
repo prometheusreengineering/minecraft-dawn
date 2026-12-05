@@ -31,25 +31,27 @@ public final class PrometheusDawn implements PrometheusPatch {
 
         PrometheusDawnConfig config = PrometheusDawnConfig.ConfigFactory.load();
         if (!config.enabled()) {
-            log.info("disabled (prometheus.dawn.enabled=false)");
+            log.info("patch: disabled by prometheus.dawn.enabled=false");
             return;
         }
         if (!startEmbedded(config)) {
-            log.warn("not redirecting requests");
+            log.warn("patch: not redirecting, feather talks to dawn's servers");
             return;
         }
 
         try {
             Env.setenv("DAWN_API_URL", config.url());
-            log.debug("DAWN_API_URL=%s", config.url());
+            log.info("DAWN_API_URL: set to %s", config.url());
         } catch (Exception e) {
-            log.error("could not set DAWN_API_URL", e);
+            log.error("DAWN_API_URL: could not set, feather talks to dawn's servers", e);
             return;
         }
 
         if (config.pin()) {
             CosmeticPinner.start();
         }
+        log.info("patch: initialized on %s, core %s, loadout pinning %s", context.platform(), context.coreVersion(),
+                config.pin() ? "on" : "off");
     }
 
     private static boolean startEmbedded(PrometheusDawnConfig config) {
@@ -66,10 +68,10 @@ public final class PrometheusDawn implements PrometheusPatch {
                 .rules(PrometheusDawnRules.getRules()));
             proxy.start();
             Runtime.getRuntime().addShutdownHook(new Thread(proxy::stop, "prometheus-dawn-proxy-shutdown"));
-            proxyLog.info("listening on port %s", proxy.port());
+            proxyLog.info("proxy: listening on port %s, upstream %s", proxy.port(), config.upstream());
             return true;
         } catch (Throwable t) {
-            proxyLog.error("could not start", t);
+            proxyLog.error("proxy: could not start", t);
             return false;
         }
     }
@@ -83,9 +85,9 @@ public final class PrometheusDawn implements PrometheusPatch {
         try {
             PathUtil.copyMissingRecursively(old, folder);
             Files.move(old, old.resolveSibling("dawn.migrated"));
-            log.info("moved %s to %s", old, folder);
+            log.info("old folder: moved %s to %s", old, folder);
         } catch (Exception e) {
-            log.warn("could not move %s to %s", old, folder, e);
+            log.warn("old folder: could not move %s to %s: %s", old, folder, e.toString());
         }
     }
 }

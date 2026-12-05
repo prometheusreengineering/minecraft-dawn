@@ -12,8 +12,7 @@ object GetProfile : BaseRule(get("/profile/me")) {
         private set
 
     override fun observe(exchange: Exchange) {
-        exchange.responseJson()
         userId = Json.get(exchange.responseJson(), "profile.userId.value") as String
-        log.info("got the profile of $userId")
+        log.info("profile: user %s", userId)
     }
 }

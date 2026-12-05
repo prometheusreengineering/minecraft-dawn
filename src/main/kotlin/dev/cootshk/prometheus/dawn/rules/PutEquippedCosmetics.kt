@@ -28,11 +28,19 @@ object PutEquippedCosmetics : BaseRule(put("/cosmetics/equipped")) {
             else currentlyEquipped[k] = v
         }
         // save
-        runCatching { EQUIPPED_FILE.createParentDirectories() }
-        runCatching { EQUIPPED_FILE.writeText(Json.pretty(currentlyEquipped)) }
+        val saved = runCatching {
+            EQUIPPED_FILE.createParentDirectories()
+            EQUIPPED_FILE.writeText(Json.pretty(currentlyEquipped))
+        }
+            .onFailure { log.warn("equipped.json: could not save: %s", it.toString()) }
+            .isSuccess
         // expose to in-game
         CosmeticPinner.setEquipped(slugs())
-        log.info("updated the equipped cosmetics")
+        log.info(
+            "equipped cosmetics: %d slot(s) set%s",
+            currentlyEquipped.size,
+            if (saved) ", saved" else "",
+        )
         return Res.json(200, json())
     }
 
