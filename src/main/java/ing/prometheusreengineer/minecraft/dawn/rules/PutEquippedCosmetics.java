@@ -8,9 +8,9 @@ import ing.prometheusreengineer.jsonproxy.Json;
 import ing.prometheusreengineer.jsonproxy.Match;
 import ing.prometheusreengineer.minecraft.dawn.DawnFolder;
 import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner;
+import ing.prometheusreengineer.minecraft.util.io.AtomicFiles;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -72,9 +72,7 @@ public final class PutEquippedCosmetics extends BaseRule {
     /** @return what to log: ", saved" or why not */
     private static String save() {
         try {
-            Path file = file();
-            Files.createDirectories(file.toAbsolutePath().getParent());
-            Files.write(file, Json.pretty(slots).getBytes(StandardCharsets.UTF_8));
+            AtomicFiles.writeString(file(), Json.pretty(slots));
             return ", saved";
         } catch (IOException e) {
             log.warn("equipped.json: could not save: %s", e.toString());
