@@ -15,13 +15,19 @@ import java.util.concurrent.TimeUnit;
  * points at the proxy, the launcher link is off (the game starts with {@code dawn.ipc.enabled=true}, as from Dawn's
  * launcher), the catalog came through the proxy and was unlocked, and the pinner found Dawn's cosmetics map
  * in the Feather build Dawn Loader downloaded (the reflection a Dawn update is most likely to break).
+ * <br>
+ * With {@code prometheus.verity.dawnUser} set, the run is signed in: {@code verity-replay.json} plays a recorded Dawn
+ * session back from minecraft-dawn-data ({@code .github/workflows/verity-replay.yml}), as that user. Then Dawn also
+ * asks for the account's profile, owned and equipped cosmetics, and {@link SignedInChecks} checks the wardrobe.
  */
 public final class VerityChecks {
     private VerityChecks() {}
 
     /** Dawn Loader downloads the client (about 200 MB) on first start, before it asks for anything. */
     static final long DEFAULT_TIMEOUT_SEC = 600;
-    private static final String TIMEOUT = "prometheus.verity.timeout";
+    static final String TIMEOUT = "prometheus.verity.timeout";
+    /** The Dawn user the replayed session signs in as; unset for the anonymous runs. */
+    static final String DAWN_USER = "prometheus.verity.dawnUser";
 
     /** The patch is up: checks the environment now, and the rest as Dawn comes up, on a thread of its own. */
     public static void start(String apiUrl, boolean pin, boolean unlinked) {
@@ -37,7 +43,7 @@ public final class VerityChecks {
             if (!unlinked || !"false".equals(actual))
                 throw new AssertionError(PrometheusDawn.LAUNCHER_IPC + " is " + actual + ", not false");
         });
-        Thread thread = new Thread(() -> waitForDawn(pin), "prometheus-dawn-verity");
+        Thread thread = new Thread(() -> waitForDawn(apiUrl, pin), "prometheus-dawn-verity");
         thread.setDaemon(true);
         thread.start();
     }
@@ -49,7 +55,7 @@ public final class VerityChecks {
         Verity.finish();
     }
 
-    private static void waitForDawn(boolean pin) {
+    private static void waitForDawn(String apiUrl, boolean pin) {
         long timeout = Long.getLong(TIMEOUT, DEFAULT_TIMEOUT_SEC);
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(timeout);
         try {
@@ -65,22 +71,14 @@ public final class VerityChecks {
 
             if (!pin) {
                 Verity.log("loadout pinning is off (prometheus.dawn.pin=false), not checking the pinner");
+            } else if (!waitForPinner(timeout, deadline)) {
                 return;
             }
-            while (!CosmeticPinner.isInstalled()) {
-                String failure = CosmeticPinner.failure();
-                if (failure != null) {
-                    Verity.fail("pinner installed in Feather's cosmetics handler", failure);
-                    return;
-                }
-                if (System.nanoTime() > deadline) {
-                    Verity.fail("pinner installed in Feather's cosmetics handler",
-                            "not installed within " + timeout + " s");
-                    return;
-                }
-                Thread.sleep(500);
+
+            String user = System.getProperty(DAWN_USER);
+            if (user != null && !user.isBlank()) {
+                new SignedInChecks(apiUrl, user, pin, deadline).run();
             }
-            Verity.pass("pinner installed in Feather's cosmetics handler");
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             Verity.fail("dawn checks", e);
@@ -89,6 +87,25 @@ public final class VerityChecks {
         } finally {
             Verity.finish();
         }
+    }
+
+    /** Whether the pinner got installed; fails the check and returns false if not. */
+    private static boolean waitForPinner(long timeout, long deadline) throws InterruptedException {
+        while (!CosmeticPinner.isInstalled()) {
+            String failure = CosmeticPinner.failure();
+            if (failure != null) {
+                Verity.fail("pinner installed in Feather's cosmetics handler", failure);
+                return false;
+            }
+            if (System.nanoTime() > deadline) {
+                Verity.fail("pinner installed in Feather's cosmetics handler",
+                        "not installed within " + timeout + " s");
+                return false;
+            }
+            Thread.sleep(500);
+        }
+        Verity.pass("pinner installed in Feather's cosmetics handler");
+        return true;
     }
 
     private static int catalogSize() {
