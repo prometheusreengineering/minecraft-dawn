@@ -22,13 +22,14 @@ object PutEquippedCosmetics : BaseRule(put("/cosmetics/equipped")) {
         val j = req.json()
         // 500 because this is a proxy issue
         if (j !is Map<*, *>) return Res.text(500, "expected json object, got: $j")
-        // { slots: { TYPE: { value: ID } } }
-        (j as Map<String, Map<String, JsonObject>>)["slots"]!!.forEach { (k, v) ->
-            if (currentlyEquipped[k] == v)
-                // dawn treats unequipping as equipping a second time
-                currentlyEquipped.remove(k)
-            else currentlyEquipped[k] = v
-        }
+        // { slots: { TYPE: { value: ID } } }: the whole loadout, as Dawn's API takes it.
+        // Unequipping sends it without that slot, so the slots sent replace the saved ones.
+        val slots =
+            j["slots"] as? Map<String, JsonObject>
+                ?: return Res.text(500, "expected a slots object, got: $j")
+        currentlyEquipped.clear()
+        currentlyEquipped.putAll(slots)
+        hasLoadout = true
         // save
         val saved = runCatching {
             EQUIPPED_FILE.createParentDirectories()
@@ -69,6 +70,14 @@ object PutEquippedCosmetics : BaseRule(put("/cosmetics/equipped")) {
 
     val EQUIPPED_FILE
         get() = DawnFolder.resolve("equipped.json")
+
+    /**
+     * Whether a loadout was ever set through the proxy (equipped.json exists): an empty one then
+     * means nothing worn, not "ask Dawn's server".
+     */
+    @Volatile
+    var hasLoadout = EQUIPPED_FILE.exists()
+        private set
 
     val currentlyEquipped =
         if (!EQUIPPED_FILE.exists()) mutableMapOf()
