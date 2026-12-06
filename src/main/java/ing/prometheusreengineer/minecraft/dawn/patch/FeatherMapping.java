@@ -2,6 +2,8 @@ package ing.prometheusreengineer.minecraft.dawn.patch;
 
 import ing.prometheusreengineer.jsonproxy.Json;
 import ing.prometheusreengineer.minecraft.log.Log;
+import ing.prometheusreengineer.minecraft.util.http.Hashing;
+import ing.prometheusreengineer.minecraft.util.io.AtomicFiles;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -16,8 +18,6 @@ import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
@@ -270,19 +270,18 @@ final class FeatherMapping {
 
     /** The mapping cached for this jar if it still fits the client, else a fresh scan. */
     static @NotNull FeatherMapping loadOrResolve(Path jar, Path cache, ClassLoader loader) throws IOException {
-        String sha1 = sha1(jar);
+        String sha1 = Hashing.sha1(jar);
         FeatherMapping stored = read(cache, sha1);
         if (stored != null && stored.fits(loader)) return stored;
         if (stored != null) log.info("feather mapping: the cached one no longer fits the client, rescanning");
 
         FeatherMapping resolved = resolve(jar, loader);
         try {
-            Files.createDirectories(cache.toAbsolutePath().getParent());
-            Files.write(cache, Json.pretty(Json.map(
+            AtomicFiles.writeString(cache, Json.pretty(Json.map(
                     "jarSha1", sha1, "handlerClass", resolved.handlerClass, "equippedField", resolved.equippedField,
                     "cosmeticClass", resolved.cosmeticClass, "localUuidMethod", resolved.localUuidMethod,
                     "resolveSlugsMethod", resolved.resolveSlugsMethod, "injectorClass", resolved.injectorClass,
-                    "injectorAccessors", resolved.injectorAccessors)).getBytes(StandardCharsets.UTF_8));
+                    "injectorAccessors", resolved.injectorAccessors)));
         } catch (Throwable t) {
             log.warn("feather mapping: could not cache: %s", t.toString());
         }
@@ -323,19 +322,6 @@ final class FeatherMapping {
         byte[] buffer = new byte[8192];
         for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
         return out.toByteArray();
-    }
-
-    private static @NotNull String sha1(Path file) throws IOException {
-        try (InputStream in = Files.newInputStream(file)) {
-            MessageDigest digest = MessageDigest.getInstance("SHA-1");
-            byte[] buffer = new byte[1 << 16];
-            for (int n; (n = in.read(buffer)) > 0; ) digest.update(buffer, 0, n);
-            StringBuilder hex = new StringBuilder(40);
-            for (byte b : digest.digest()) hex.append(String.format("%02x", b));
-            return hex.toString();
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-1 is required of every JRE", e);
-        }
     }
 
     @Override

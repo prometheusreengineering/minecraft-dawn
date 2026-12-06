@@ -2,14 +2,14 @@ package ing.prometheusreengineer.minecraft.dawn;
 
 import ing.prometheusreengineer.jsonproxy.Json;
 import ing.prometheusreengineer.minecraft.log.Log;
+import ing.prometheusreengineer.minecraft.util.Settings;
+import ing.prometheusreengineer.minecraft.util.io.AtomicFiles;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
-import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -94,9 +94,7 @@ public final class PrometheusDawnConfig {
     }
 
     void save() throws IOException {
-        Path file = file();
-        Files.createDirectories(file.toAbsolutePath().getParent());
-        Files.write(file, Json.pretty(toJson()).getBytes(StandardCharsets.UTF_8));
+        AtomicFiles.writeString(file(), Json.pretty(toJson()));
     }
 
     @Override
@@ -139,32 +137,16 @@ public final class PrometheusDawnConfig {
                 m.get("launcherIpc") instanceof Boolean ? (Boolean) m.get("launcherIpc") : d.launcherIpc);
     }
 
-    /** {@code -Dprometheus.dawn.<name>}, else {@code PROMETHEUS_DAWN_<NAME>}, else the saved value; blank counts as unset. */
-    private static @Nullable String raw(String name) {
-        String value = System.getProperty("prometheus.dawn." + name);
-        if (value == null || value.trim().isEmpty()) value = System.getenv("PROMETHEUS_DAWN_" + name.toUpperCase(Locale.ROOT));
-        return value == null || value.trim().isEmpty() ? null : value;
-    }
-
+    /** {@code -Dprometheus.dawn.<name>}, else {@code PROMETHEUS_DAWN_<NAME>}, else the saved value. */
     private static int property(String name, int stored) {
-        String raw = raw(name);
-        if (raw == null) return stored;
-        try {
-            return Integer.parseInt(raw.trim());
-        } catch (NumberFormatException e) {
-            return stored;
-        }
+        return Settings.getInt("dawn." + name, stored);
     }
 
     private static boolean property(String name, boolean stored) {
-        String raw = raw(name);
-        if (raw == null) return stored;
-        String value = raw.trim().toLowerCase(Locale.ROOT);
-        return value.equals("true") || (!value.equals("false") && stored);
+        return Settings.getBoolean("dawn." + name, stored);
     }
 
     private static @Nullable String property(String name, @Nullable String stored) {
-        String raw = raw(name);
-        return raw != null ? raw : stored;
+        return Settings.get("dawn." + name, stored);
     }
 }
