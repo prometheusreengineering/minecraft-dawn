@@ -17,7 +17,13 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -25,19 +31,21 @@ import java.util.function.Supplier;
 /**
  * The wardrobe of a signed-in Dawn, played back from a recording of the test account (minecraft-dawn-data's snapshot):
  * Dawn signed in as the recording's user, the proxy answered its owned cosmetics with the whole catalog, and equipping
- * a cosmetic through the proxy, as the wardrobe does, is answered, saved, read back and pinned on the local player, and
- * unequipping it undoes all that.
+ * a cosmetic through the proxy, as the wardrobe does, is answered, saved, read back and pinned on the local player, a
+ * second one in another slot is worn with it, and unequipping them undoes all that.
  * <br>
  * Nobody uses the wardrobe in CI, so the checks send the wardrobe's own request, {@code PUT /cosmetics/equipped}, to the
- * proxy at {@code DAWN_API_URL}. The account owns only what the recording says; the cosmetic equipped is the first of
- * the catalog by id, whatever the account owns.
+ * proxy at {@code DAWN_API_URL}. Like the wardrobe, each request carries the whole loadout: unequipping sends it without
+ * the slot. The account owns only what the recording says; the cosmetics equipped are the first two of the catalog by
+ * id with different slots, whatever the account owns.
  */
 final class SignedInChecks {
     private static final String SIGNED_IN = "dawn signed in as the replay's user";
     private static final String OWNED = "owned cosmetics answered with the whole catalog";
     private static final String EQUIP = "equipping a cosmetic is answered, saved and read back";
     private static final String PINNED = "the equipped cosmetic is pinned on the local player";
-    private static final String UNEQUIP = "equipping it again takes it off";
+    private static final String SECOND = "equipping a second cosmetic keeps the first";
+    private static final String UNEQUIP = "a loadout without them takes them off";
     /** Dawn resolves a slug against its own catalog, which it may still be reading. */
     private static final Duration PIN_TIMEOUT = Duration.ofSeconds(30);
 
@@ -72,17 +80,23 @@ final class SignedInChecks {
             });
         }
 
-        Map.Entry<String, String> cosmetic = pick();
-        if (cosmetic == null) {
-            Verity.fail(EQUIP, "the catalog has no cosmetic with a loadout slot");
+        // what the proxy holds now, which the checks add to and go back to
+        Map<String, Object> base = new LinkedHashMap<>(PutEquippedCosmetics.INSTANCE.getCurrentlyEquipped());
+        List<Map.Entry<String, String>> picked = pick(base);
+        if (picked.size() < 2) {
+            Verity.fail(EQUIP, "the catalog has " + picked.size() + " free loadout slot(s), the checks need 2");
             return;
         }
-        String id = cosmetic.getKey();
-        String type = cosmetic.getValue();
-        Verity.log("equipping " + id + " (" + type + ") through the proxy");
+        String id = picked.get(0).getKey();
+        String type = picked.get(0).getValue();
+        String second = picked.get(1).getKey();
+        String secondType = picked.get(1).getValue();
+        Map<String, Object> one = with(base, type, id);
+        Map<String, Object> two = with(one, secondType, second);
+        Verity.log("equipping " + id + " (" + type + ") through the proxy, then " + second + " (" + secondType + ")");
         int pinnedBefore = CosmeticPinner.pinned();
         if (!Verity.test(EQUIP, () -> {
-            Object answer = put(id, type);
+            Object answer = put(one);
             check(id.equals(Json.get(answer, "equipped.slots." + type + ".value")), "the answer has " + answer);
             check(PutEquippedCosmetics.slugs().contains(id), "the proxy holds " + PutEquippedCosmetics.slugs());
             String saved = read(PutEquippedCosmetics.INSTANCE.getEQUIPPED_FILE());
@@ -92,38 +106,62 @@ final class SignedInChecks {
         })) {
             return;
         }
-        if (pin) {
-            int wanted = PutEquippedCosmetics.slugs().size();
-            awaitWithin(PINNED, () -> CosmeticPinner.pinned() == wanted, PIN_TIMEOUT,
-                    () -> "pinned " + CosmeticPinner.pinned() + " of " + wanted + " (" + pinnedBefore + " before)");
+        if (pin) awaitPinned(PINNED, pinnedBefore);
+
+        if (!Verity.test(SECOND, () -> {
+            Object answer = put(two);
+            check(id.equals(Json.get(answer, "equipped.slots." + type + ".value"))
+                    && second.equals(Json.get(answer, "equipped.slots." + secondType + ".value")),
+                    "the answer has " + answer);
+            check(PutEquippedCosmetics.slugs().containsAll(Arrays.asList(id, second)),
+                    "the proxy holds " + PutEquippedCosmetics.slugs());
+        })) {
+            return;
         }
+        if (pin) awaitPinned("both are pinned", pinnedBefore);
 
         Verity.test(UNEQUIP, () -> {
-            Object answer = put(id, type);
-            check(Json.get(answer, "equipped.slots." + type) == null, "the answer has " + answer);
-            check(!PutEquippedCosmetics.slugs().contains(id), "the proxy holds " + PutEquippedCosmetics.slugs());
+            Object answer = put(base);
+            check(Json.get(answer, "equipped.slots." + type) == null
+                    && Json.get(answer, "equipped.slots." + secondType) == null, "the answer has " + answer);
+            List<String> slugs = PutEquippedCosmetics.slugs();
+            check(!slugs.contains(id) && !slugs.contains(second), "the proxy holds " + slugs);
         });
-        if (pin) {
-            int wanted = PutEquippedCosmetics.slugs().size();
-            awaitWithin("taking it off unpins it", () -> CosmeticPinner.pinned() == wanted, PIN_TIMEOUT,
-                    () -> "still " + CosmeticPinner.pinned() + " pinned, " + wanted + " wanted");
-        }
+        if (pin) awaitPinned("taking them off unpins them", pinnedBefore);
     }
 
-    /** The first cosmetic of the catalog by id that has a loadout slot and isn't worn. */
-    private static Map.Entry<String, String> pick() {
+    /** Waits until every cosmetic the proxy holds is pinned. */
+    private static void awaitPinned(String name, int before) throws InterruptedException {
+        int wanted = PutEquippedCosmetics.slugs().size();
+        awaitWithin(name, () -> CosmeticPinner.pinned() == wanted, PIN_TIMEOUT,
+                () -> "pinned " + CosmeticPinner.pinned() + " of " + wanted + " (" + before + " before)");
+    }
+
+    /**
+     * The first cosmetics of the catalog by id, one per loadout slot that {@code loadout} leaves free, so equipping
+     * them changes nothing already worn.
+     */
+    private static List<Map.Entry<String, String>> pick(Map<String, Object> loadout) {
+        List<Map.Entry<String, String>> picked = new ArrayList<>();
+        Set<String> slots = new HashSet<>(loadout.keySet());
         for (Map.Entry<String, String> entry : new TreeMap<>(GetAvailableCosmetics.INSTANCE.getTypes()).entrySet()) {
             String type = entry.getValue();
-            if (type.startsWith("COSMETIC_TYPE_") && !type.contains("EMOTE")
-                    && !PutEquippedCosmetics.slugs().contains(entry.getKey())) {
-                return entry;
+            if (type.startsWith("COSMETIC_TYPE_") && !type.contains("EMOTE") && slots.add(type)) {
+                picked.add(entry);
             }
         }
-        return null;
+        return picked;
     }
 
-    private Object put(String id, String type) {
-        String body = Json.write(Json.map("slots", Json.map(type, Json.map("value", id))));
+    private static Map<String, Object> with(Map<String, Object> loadout, String type, String id) {
+        Map<String, Object> copy = new LinkedHashMap<>(loadout);
+        copy.put(type, Json.map("value", id));
+        return copy;
+    }
+
+    /** Sends {@code loadout} as the whole loadout, as the wardrobe does. */
+    private Object put(Map<String, Object> loadout) {
+        String body = Json.write(Json.map("slots", loadout));
         return send(HttpRequest.newBuilder(URI.create(apiUrl + "/cosmetics/equipped"))
                 .header("Content-Type", "application/json")
                 .PUT(HttpRequest.BodyPublishers.ofString(body)));

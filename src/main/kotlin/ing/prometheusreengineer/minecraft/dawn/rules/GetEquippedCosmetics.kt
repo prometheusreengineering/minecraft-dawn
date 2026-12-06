@@ -8,7 +8,7 @@ import ing.prometheusreengineer.jsonproxy.Http.Res
 
 object GetEquippedCosmetics : BaseRule(get("/cosmetics/equipped")) {
     override fun respond(req: Req): Res? {
-        if (PutEquippedCosmetics.currentlyEquipped.isEmpty()) {
+        if (!PutEquippedCosmetics.hasLoadout) {
             log.info("equipped cosmetics: none saved, passing dawn's answer through")
             // get Dawn's response
             return null
