@@ -35,8 +35,9 @@ with [Verity](https://github.com/prometheusreengineering/verity). Dawn has no pu
 the next run on. Fabric versions get
 [Dawn Loader standalone](https://cdn.dawn.gg/files/standalone/libraries/dawn-standalone.jar) and Fabric API. Forge and
 NeoForge versions get Dawn's client as its launcher installs it, from the manifest (`dawn_targets.py fetch`): its mods
-in the mods folder, its libraries on the class path through `.github/classpath-agent`. Its offline account has no Dawn
-login, so
+in the mods folder; its libraries, natives, library versions (Forge) and LWJGL agent (NeoForge) through
+`.github/classpath-agent`; and on Forge the Mixin setup the launcher passes on its command line, from a jar in the mods
+folder. Its offline account has no Dawn login, so
 `verity/VerityChecks` checks what Dawn does anonymously: the launcher link is off (the games start with
 `dawn.ipc.enabled=true`, as the launcher's do), the proxy takes its requests and unlocks the catalog, and the
 pinner finds Dawn's cosmetics map in the client Dawn Loader downloaded (it fails when a Dawn update moves it). It runs
