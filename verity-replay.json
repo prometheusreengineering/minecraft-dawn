@@ -1,0 +1,42 @@
+{
+  "name": "prometheus-dawn-replay",
+  "description": "verity.json's games, signed in to Dawn: replay-agent sends api.dawn.gg to dawn-replay serve on 127.0.0.1:443, which plays back the test account's session recorded by minecraft-dawn-data (its snapshot branch), and DAWN_ACCESS_TOKEN is the replay's test token, so the offline account needs no Dawn login. verity/SignedInChecks then checks the wardrobe: the profile, owned cosmetics, and equipping and pinning through the proxy. .github/scripts/replay_start.sh fills in the replay's CA, token and user. The script also sets the targets to the ones the snapshot was recorded on, since Dawn Loader asks api.dawn.gg for a manifest per Minecraft version and the recording only has its own. Java 18+ targets only, for the agent's resolver.",
+  "targets": [
+    {
+      "minecraft": "1.21.11",
+      "loader": "fabric"
+    }
+  ],
+  "mods": [
+    {
+      "path": "replay/replay-agent.jar",
+      "agent": true
+    },
+    {
+      "path": "loader/prometheus-*-minecraft.jar",
+      "match": "always"
+    },
+    {
+      "path": "deps/dawn-standalone.jar",
+      "match": "always"
+    },
+    {
+      "modrinth": "fabric-api"
+    }
+  ],
+  "jvm": {
+    "memoryMb": 3072,
+    "args": [
+      "-Ddawn.ipc.enabled=true",
+      "-Dprometheus.replay.hosts=api.dawn.gg",
+      "-Dprometheus.replay.address=127.0.0.1"
+    ]
+  },
+  "display": {
+    "mode": "headless"
+  },
+  "test": {
+    "startupTimeoutSec": 900,
+    "timeoutSec": 900
+  }
+}

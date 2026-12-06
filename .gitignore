@@ -6,3 +6,11 @@ libs
 .junie/
 captures/
 .DS_Store
+# Verity runs (.github/workflows/verity.yml)
+/loader/
+/deps/
+/prometheus/
+# minecraft-dawn-data's snapshot and the running replay (.github/scripts/replay_start.sh)
+/replay/
+/verity-report/
+/verity-replay-report/

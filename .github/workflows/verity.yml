@@ -1,0 +1,230 @@
+name: Verity
+
+# Builds the patch, then boots it with Dawn Loader standalone on a few Minecraft versions, headless on Linux and
+# Windows, with Verity, and checks in game that the patch works (verity/VerityChecks.java).
+#
+# The games use Verity's offline account, so no client signs in to Microsoft. The verity jobs run Dawn without a Dawn
+# login and check its anonymous requests. The replay job signs Dawn in to a recorded session of the test account
+# (minecraft-dawn-data's snapshot, played back on loopback) and checks the wardrobe. This workflow needs no account, no
+# token and no environment.
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: &unaffected
+      # Nothing the build or the Verity run reads.
+      - "**.md"
+      - LICENSE
+      - .idea/**
+  pull_request:
+    paths-ignore: *unaffected
+  # Dawn ships client updates with no change here (Dawn Loader downloads the newest at every start), so test daily too.
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its run in progress; other refs queue instead, so each one finishes.
+concurrency:
+  group: verity-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # Dawn Loader standalone: a Fabric mod that downloads Dawn's client when the game starts.
+  DAWN_LOADER: https://cdn.dawn.gg/files/standalone/libraries/dawn-standalone.jar
+  # The Prometheus loader the games start with: the patch has no entry points of its own. Built from this ref of
+  # prometheus-minecraft until its release carries stage 0 and the core.
+  LOADER_REF: feat/patch-init
+  # The minecraft-lib the core ships (patches use the core's copy in game). Built from this ref of minecraft-lib until
+  # the version the loader asks for is released.
+  LIB_REF: fix/windows-minecraft-folder
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Build
+        run: ./gradlew --no-daemon build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prometheus-dawn
+          path: build/libs/prometheus-dawn-*.jar
+          if-no-files-found: error
+      - uses: actions/checkout@v7
+        with:
+          repository: prometheusreengineering/minecraft-lib
+          ref: ${{ env.LIB_REF }}
+          path: lib-src
+          persist-credentials: false
+      - uses: actions/checkout@v7
+        with:
+          repository: prometheusreengineering/prometheus-minecraft
+          ref: ${{ env.LOADER_REF }}
+          path: loader-src
+          persist-credentials: false
+      # Their tests run in their own repos.
+      - name: Build the Prometheus loader
+        run: |
+          mvn -B -f lib-src/pom.xml install -DskipTests -Dmaven.javadoc.skip=true -Dgpg.skip
+          mvn -B -f loader-src/pom.xml -pl stage0,core -am package -DskipTests
+          mkdir loader
+          cp loader-src/stage0/target/prometheus-*-minecraft.jar loader-src/core/target/prometheus-core.jar loader-src/patches.json loader/
+          echo "Prometheus loader from prometheus-minecraft@$LOADER_REF ($(git -C loader-src rev-parse --short HEAD)), minecraft-lib@$LIB_REF ($(git -C lib-src rev-parse --short HEAD))" >> "$GITHUB_STEP_SUMMARY"
+      # Once per run, so every game gets the same copy.
+      - name: Fetch Dawn Loader
+        run: |
+          mkdir deps
+          curl -fsSL --retry 5 --retry-all-errors "$DAWN_LOADER" -o deps/dawn-standalone.jar
+          version="$(unzip -p deps/dawn-standalone.jar fabric.mod.json | jq -r .version)"
+          echo "Dawn Loader $version" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: prometheus-loader
+          path: |
+            loader/
+            deps/
+          if-no-files-found: error
+
+  # Verity's plan mode decides the runners: how many, the Linux/Windows split, which targets each gets, and the
+  # cache groups. It learns run times from this workflow's last finished run.
+  plan:
+    name: Plan
+    needs: build
+    runs-on: ubuntu-latest
+    # Only planning reads earlier runs' timings and the cache list. A job's permissions replace the workflow's.
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      prepare: ${{ steps.plan.outputs.prepare }}
+      shards: ${{ steps.plan.outputs.shards }}
+      has-prepare: ${{ steps.plan.outputs.has-prepare }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-dawn
+          path: build/libs
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-loader
+      - name: Point the profile at the jars
+        run: .github/scripts/verity_profile.sh
+      - id: plan
+        uses: prometheusreengineering/verity@v1
+        with:
+          mode: plan
+          profile: verity.json
+          os: linux,windows
+
+  # Fills the caches of each cache group that has none yet.
+  prepare:
+    name: ${{ matrix.name }}
+    needs: plan
+    if: ${{ needs.plan.outputs.has-prepare == 'true' }}
+    # The test jobs can still download what they need themselves.
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.prepare) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-dawn
+          path: build/libs
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-loader
+      - name: Point the profile at the jars
+        shell: bash
+        run: .github/scripts/verity_profile.sh
+      - uses: prometheusreengineering/verity@v1
+        with:
+          profile: verity.json
+          job: ${{ toJSON(matrix) }}
+
+  verity:
+    name: ${{ matrix.name }}
+    needs: [plan, prepare]
+    # Also when prepare was skipped because every cache exists.
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.shards) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-dawn
+          path: build/libs
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-loader
+      - name: Point the profile at the jars
+        shell: bash
+        run: .github/scripts/verity_profile.sh
+      - name: Run Verity
+        uses: prometheusreengineering/verity@v1
+        with:
+          profile: verity.json
+          job: ${{ toJSON(matrix) }}
+
+  # Signed in, against a recording: dawn-replay serves the test account's session, sanitized, from
+  # minecraft-dawn-data's snapshot branch on 127.0.0.1:443, and replay-agent sends the game's api.dawn.gg there. No
+  # secret is involved: the recording holds no token, and Dawn gets the replay's own test token.
+  replay:
+    name: Replay (signed in)
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-dawn
+          path: build/libs
+      - uses: actions/download-artifact@v8
+        with:
+          name: prometheus-loader
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Start the recorded Dawn backend
+        run: |
+          # Dawn's websocket only connects to port 443.
+          sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443
+          .github/scripts/replay_start.sh
+          .github/scripts/verity_profile.sh verity-replay.json
+      - name: Run Verity
+        uses: prometheusreengineering/verity@v1
+        with:
+          profile: verity-replay.json
+          report-dir: verity-replay-report
+      - name: Stop the replay
+        if: always()
+        run: .github/scripts/replay_stop.sh
