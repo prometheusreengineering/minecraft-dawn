@@ -16,6 +16,13 @@ folder="$root/prometheus"
 mkdir -p prometheus/cache
 cp loader/patches.json prometheus/cache/patches.json
 
+# Every version Dawn ships (dawn_targets.py plan, in the build job), so every job runs the same targets.
+if [ "$profile" = verity.json ] && [ -f deps/dawn/verity.json ]; then
+  cp deps/dawn/verity.json verity.json
+  # artifacts drop empty folders, and dawn_targets.py fetch fills them only where the games run
+  for manifest in deps/dawn/*/manifest.json; do mkdir -p "$(dirname "$manifest")/mods"; done
+fi
+
 jq --arg folder "$folder" \
    --arg core "$root/loader/prometheus-core.jar" \
    --arg patch "$root/$patch" \
