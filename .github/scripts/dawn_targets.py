@@ -8,7 +8,8 @@
   dawn_targets.py fetch            Downloads, for this OS, every Forge and NeoForge target's Dawn files into
                                    deps/dawn/store/ (by SHA-1, so targets share them and a cache can keep them), puts
                                    its mod jars in deps/dawn/<target>/mods/ and lists the rest in
-                                   deps/dawn/<target>/classpath.txt for ClasspathAgent.
+                                   deps/dawn/<target>/classpath.txt for ClasspathAgent: libraries for the class path,
+                                   native jars (marked "native") to extract into the natives folder.
 
 Dawn has no public list of its versions, but each one's manifest is public
 (api.dawn.gg/v2/deployments/game/stable/<minecraft>-<loader>/manifest.json, as Dawn Loader asks for it), and a version
@@ -17,7 +18,7 @@ Dawn doesn't ship answers 412. So plan asks for every Minecraft release from 1.8
 Fabric targets get Dawn Loader standalone (verity.json), which downloads Dawn's client itself. On Forge and NeoForge,
 Dawn's launcher installs the client: its mods (Forge) or its client jar (NeoForge, a library with
 neoforge.mods.toml) go in the mods folder, and the libraries it adds to vanilla and Forge/NeoForge (every library not
-hosted by Mojang, Forge or NeoForge), plus this OS's native jars, on the class path.
+hosted by Mojang, Forge or NeoForge) on the class path, and this OS's native jars in the natives folder.
 """
 import hashlib
 import json
@@ -186,11 +187,13 @@ def fetch():
         for native in manifest.get("native_libraries", []):
             entry = (native.get("natives") or {}).get(os_name)
             if entry:
-                classpath.append(stored(entry))
+                classpath.append("native " + stored(entry))
         with open(os.path.join(DEPS, target, "classpath.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write("# %s on %s, from Dawn's manifest\n" % (target, os_name))
             f.write("\n".join(classpath) + "\n")
-        print("%s: %d mod(s), %d class path jar(s) for %s" % (target, len(os.listdir(mods_folder)), len(classpath), os_name))
+        natives = sum(1 for line in classpath if line.startswith("native "))
+        print("%s: %d mod(s), %d class path jar(s), %d native jar(s) for %s"
+              % (target, len(os.listdir(mods_folder)), len(classpath) - natives, natives, os_name))
 
 
 def main():
