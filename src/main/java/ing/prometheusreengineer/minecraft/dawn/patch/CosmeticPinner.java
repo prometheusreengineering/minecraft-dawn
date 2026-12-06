@@ -2,16 +2,21 @@ package ing.prometheusreengineer.minecraft.dawn.patch;
 
 import ing.prometheusreengineer.minecraft.dawn.DawnFolder;
 import ing.prometheusreengineer.minecraft.log.Log;
-import net.fabricmc.loader.api.FabricLoader;
-import net.fabricmc.loader.api.ModContainer;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.net.JarURLConnection;
+import java.net.URISyntaxException;
+import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -41,7 +46,7 @@ public final class CosmeticPinner {
     private static final CountDownLatch READY = new CountDownLatch(1);
     private static final AtomicBoolean STARTED = new AtomicBoolean();
 
-    private static volatile List<String> desired = List.of();
+    private static volatile List<String> desired = Collections.emptyList();
     private static volatile Object handler;
     private static volatile Method localUuid, resolveSlugs;
     private static volatile PinnedMap equipped;
@@ -85,7 +90,7 @@ public final class CosmeticPinner {
 
     /** The slugs the proxy is reporting as equipped. */
     public static void setEquipped(Collection<String> slugs) {
-        desired = List.copyOf(slugs);
+        desired = Collections.unmodifiableList(new ArrayList<>(slugs));
         apply();
     }
 
@@ -97,7 +102,7 @@ public final class CosmeticPinner {
                 return;
             }
             ClassLoader loader = CosmeticPinner.class.getClassLoader();
-            Path jar = featherJar();
+            Path jar = featherJar(loader);
             FeatherMapping mapping = FeatherMapping.loadOrResolve(jar, cache(), loader);
             log.info("feather mapping: %s, from %s", mapping, jar.getFileName());
 
@@ -131,7 +136,7 @@ public final class CosmeticPinner {
             Object uuid = localUuid.invoke(null);
             if (uuid == null) return false; // no session yet; the next change re-applies
             List<?> cosmetics = desired.isEmpty()
-                    ? List.of() : (List<?>) resolveSlugs.invoke(handler, desired, "Prometheus pin");
+                    ? Collections.emptyList() : (List<?>) resolveSlugs.invoke(handler, desired, "Prometheus pin");
             equipped.pin(uuid, cosmetics.isEmpty() ? null : cosmetics);
             if (cosmetics.size() != applied) {
                 applied = cosmetics.size();
@@ -144,29 +149,46 @@ public final class CosmeticPinner {
         }
     }
 
-    /** The Feather jar Dawn-Loader injected: whichever one declares Dawn's Fabric entrypoint. */
-    private static @NotNull Path featherJar() throws IOException {
-        Path modDir = FabricLoader.getInstance().getGameDir().resolve("dawn-loader").resolve("mod");
-        try (Stream<Path> walked = Files.isDirectory(modDir) ? Files.walk(modDir) : Stream.empty()) {
-            Stream<Path> loaded = FabricLoader.getInstance().getAllMods().stream().flatMap(mod -> paths(mod).stream());
-            return Stream.concat(loaded, walked)
-                    .filter(CosmeticPinner::declaresEntrypoint)
-                    .findFirst()
+    /**
+     * The jar of Dawn's client: whichever one holds {@code FeatherMod}, its entry class. Asked of the class loader that
+     * loads Dawn, as a resource, so no Dawn class is loaded early, and it works on every platform: Fabric's mod jars,
+     * LaunchWrapper's and ModLauncher's class path alike.
+     */
+    static @NotNull Path featherJar(ClassLoader loader) throws IOException {
+        for (String entry : FEATHER_MOD) {
+            Path jar = jarOf(loader.getResource(entry));
+            if (jar != null) return jar;
+        }
+        // a client whose FeatherMod lives in another package: the jars Dawn Loader put on the class path
+        for (String path : System.getProperty("java.class.path", "").split(java.io.File.pathSeparator)) {
+            Path jar = Paths.get(path);
+            if (declaresEntrypoint(jar)) return jar;
+        }
+        Path modDir = Paths.get("dawn-loader", "mod");
+        try (Stream<Path> walked = Files.isDirectory(modDir) ? Files.walk(modDir) : Stream.<Path>empty()) {
+            return walked.filter(CosmeticPinner::declaresEntrypoint).findFirst()
                     .orElseThrow(() -> new IllegalStateException("no Feather jar found"));
         }
     }
 
-    private static List<Path> paths(ModContainer mod) {
+    /** Where FeatherMod has been, across Dawn's builds. */
+    private static final String[] FEATHER_MOD = {
+            "net/digitalingot/feather/FeatherMod.class", "gg/dawn/feather/FeatherMod.class"};
+
+    /** The jar a {@code jar:} resource URL points into, or null for anything else. */
+    static @Nullable Path jarOf(@Nullable URL resource) {
+        if (resource == null || !"jar".equals(resource.getProtocol())) return null;
         try {
-            return mod.getOrigin().getPaths();
-        } catch (Throwable ignored) {
-            return List.of(); // nested and in-memory origins have no path
+            URL jar = ((JarURLConnection) resource.openConnection()).getJarFileURL();
+            return "file".equals(jar.getProtocol()) ? Paths.get(jar.toURI()) : null;
+        } catch (IOException | URISyntaxException | RuntimeException e) {
+            return null;
         }
     }
 
     // FeatherMod.class can be in multiple packages (gg.dawn, net.digitalingot, etc)
     private static boolean declaresEntrypoint(@NotNull Path path) {
-        if (!path.toString().endsWith(".jar")) return false;
+        if (!path.toString().endsWith(".jar") || !Files.isRegularFile(path)) return false;
         try (ZipFile zip = new ZipFile(path.toFile())) {
             return zip.stream().anyMatch(entry -> entry.getName().endsWith("/FeatherMod.class"));
         } catch (Throwable ignored) {
