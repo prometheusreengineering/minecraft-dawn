@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.net.JarURLConnection;
+import java.net.URI;
 import java.net.URISyntaxException;
 import java.net.URL;
 import java.nio.file.Files;
@@ -175,9 +176,14 @@ public final class CosmeticPinner {
     private static final String[] FEATHER_MOD = {
             "net/digitalingot/feather/FeatherMod.class", "gg/dawn/feather/FeatherMod.class"};
 
-    /** The jar a {@code jar:} resource URL points into, or null for anything else. */
+    /**
+     * The jar a resource URL points into: a {@code jar:} URL, or ModLauncher's {@code union:} one
+     * ({@code union:/path/feather.jar%23207!/net/...}). Null for anything else.
+     */
     static @Nullable Path jarOf(@Nullable URL resource) {
-        if (resource == null || !"jar".equals(resource.getProtocol())) return null;
+        if (resource == null) return null;
+        if ("union".equals(resource.getProtocol())) return unionJar(resource.getPath());
+        if (!"jar".equals(resource.getProtocol())) return null;
         try {
             URL jar = ((JarURLConnection) resource.openConnection()).getJarFileURL();
             return "file".equals(jar.getProtocol()) ? Paths.get(jar.toURI()) : null;
@@ -186,11 +192,34 @@ public final class CosmeticPinner {
         }
     }
 
-    // FeatherMod.class can be in multiple packages (gg.dawn, net.digitalingot, etc)
+    /** The file of a {@code union:} URL's path: before {@code !/}, without ModLauncher's {@code %23<n>}. */
+    static @Nullable Path unionJar(@Nullable String path) {
+        if (path == null) return null;
+        int inside = path.indexOf("!/");
+        if (inside < 0) return null;
+        String file = path.substring(0, inside);
+        int index = file.lastIndexOf("%23");
+        if (index >= 0 && file.substring(index + 3).matches("[0-9]+")) file = file.substring(0, index);
+        Path jar;
+        try {
+            jar = Paths.get(new URI("file://" + (file.startsWith("/") ? "" : "/") + file));
+        } catch (URISyntaxException | RuntimeException e) {
+            // not percent-encoded: the path as it is (on Windows without the slash before the drive)
+            try {
+                jar = Paths.get(file.matches("/[A-Za-z]:.*") ? file.substring(1) : file);
+            } catch (RuntimeException invalid) {
+                return null;
+            }
+        }
+        return Files.isRegularFile(jar) ? jar : null;
+    }
+
+    // FeatherMod.class can be in several feather packages (gg.dawn.feather, net.digitalingot.feather, ...); Dawn's
+    // libraries have other classes named FeatherMod (messaging's gg.dawn.serverapi.messaging.domain.FeatherMod)
     private static boolean declaresEntrypoint(@NotNull Path path) {
         if (!path.toString().endsWith(".jar") || !Files.isRegularFile(path)) return false;
         try (ZipFile zip = new ZipFile(path.toFile())) {
-            return zip.stream().anyMatch(entry -> entry.getName().endsWith("/FeatherMod.class"));
+            return zip.stream().anyMatch(entry -> entry.getName().endsWith("/feather/FeatherMod.class"));
         } catch (Throwable ignored) {
             return false;
         }
