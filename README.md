@@ -24,8 +24,9 @@ the game does. `-Dprometheus.dawn.launcherIpc=true` keeps the link, without the 
 
 ## Development
 
-`./gradlew build` writes `build/libs/prometheus-dawn-<version>.jar`, with jsonproxy, Kotlin and kotlinx.serialization
-inside, renamed under `ing.prometheusreengineer.minecraft.dawn.shadow`. To run it, put the loader's stage 0 jar in a Feather
+`./gradlew build` writes `build/libs/prometheus-dawn-<version>.jar`, with jsonproxy and verity-api inside, renamed
+under `ing.prometheusreengineer.minecraft.dawn.shadow`. It's plain Java 8, so one jar runs in every game Dawn ships,
+from Forge 1.8.9 (Java 8) to the newest Fabric and NeoForge. To run it, put the loader's stage 0 jar in a Feather
 instance's `mods` and start the game with `-Dprometheus.patch.minecraft-dawn.path=<that jar>`.
 
 The `Verity` workflow boots the patch with [Dawn Loader standalone](https://cdn.dawn.gg/files/standalone/libraries/dawn-standalone.jar)
@@ -37,13 +38,6 @@ pinner finds Dawn's cosmetics map in the client Dawn Loader downloaded (it fails
 daily too, since Dawn Loader always downloads Dawn's newest client. To run it locally, put the loader's stage 0 jar,
 core and `patches.json` in `loader/` and Dawn Loader in `deps/`, then `.github/scripts/verity_profile.sh` and
 `verity run verity.json` (don't commit the rewritten `verity.json`).
-
-Install `ktfmt` via your package manager of choice
-
-Enable hooks for the formatter
-```sh
-git config core.hooksPath .githooks
-```
 
 ## License
 
