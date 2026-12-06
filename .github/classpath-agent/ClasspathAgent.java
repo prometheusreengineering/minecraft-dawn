@@ -14,7 +14,11 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
@@ -26,7 +30,8 @@ import java.util.jar.JarFile;
  * <ul>
  *   <li>{@code <jar>}: a library, added to the class path;</li>
  *   <li>{@code replace <maven folder> <version> <jar>}: Dawn's version of a library (Forge, where Dawn's launcher uses
- *       newer ASM, Gson, ...), put in place of the game's when that's another version;</li>
+ *       newer ASM, Gson, ...), put in place of the game's when that's another version, or added when the game has
+ *       none (JOML);</li>
  *   <li>{@code native <jar>}: native libraries, extracted into the first folder of {@code java.library.path} (the
  *       instance's natives folder, where Dawn looks for its browser), as launchers extract them;</li>
  *   <li>{@code agent <jar>}: a Java agent Dawn's launcher starts the game with, added to the class path and started.</li>
@@ -115,20 +120,32 @@ public final class ClasspathAgent {
         }
         List<URL> urls = new ArrayList<>();
         int replaced = 0;
+        // A library listed twice (1.12.2's log4j): the first one wins, as on the launcher's class path.
+        Map<String, String[]> byFolder = new LinkedHashMap<>();
+        for (String[] replacement : replacements) byFolder.putIfAbsent("/" + replacement[0] + "/", replacement);
+        Set<String> found = new HashSet<>();
         for (URL url : ((URLClassLoader) system).getURLs()) {
             String path = url.toString().replace('\\', '/');
             URL with = url;
-            for (String[] replacement : replacements) {
-                URL dawn = Paths.get(replacement[2]).toUri().toURL();
-                String library = "/" + replacement[0] + "/";
-                if (path.contains(library) && !path.contains(library + replacement[1] + "/")) {
-                    log("replacing " + url + " with " + dawn);
-                    with = dawn;
+            for (Map.Entry<String, String[]> replacement : byFolder.entrySet()) {
+                String library = replacement.getKey();
+                if (!path.contains(library)) continue;
+                found.add(library);
+                if (!path.contains(library + replacement.getValue()[1] + "/")) {
+                    with = Paths.get(replacement.getValue()[2]).toUri().toURL();
+                    log("replacing " + url + " with " + with);
                     replaced++;
-                    break;
                 }
+                break;
             }
             urls.add(with);
+        }
+        for (Map.Entry<String, String[]> replacement : byFolder.entrySet()) {
+            if (found.contains(replacement.getKey())) continue;
+            URL dawn = Paths.get(replacement.getValue()[2]).toUri().toURL();
+            log("adding " + dawn + ", which the game doesn't have");
+            urls.add(dawn);
+            replaced++;
         }
         Field ucp = URLClassLoader.class.getDeclaredField("ucp");
         ucp.setAccessible(true);

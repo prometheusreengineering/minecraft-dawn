@@ -16,10 +16,12 @@ Dawn doesn't ship answers 412. So plan asks for every Minecraft release from 1.8
 
 Fabric targets get Dawn Loader standalone (verity.json), which downloads Dawn's client itself. On Forge and NeoForge,
 Dawn's launcher installs the client, and fetch does what it does, for this OS (the libraries' "rules"):
-  - its mods (Forge) or its client jar (NeoForge, a library with neoforge.mods.toml) go in the mods folder;
-  - the libraries it adds to vanilla and Forge/NeoForge (every library not hosted by Mojang, Forge or NeoForge) go on
-    the class path, and its native jars in the natives folder;
-  - on Forge, its versions of vanilla's and Forge's libraries (newer ASM, Gson, ...) replace the game's, and the Mixin
+  - its mods (Forge) go in the mods folder;
+  - the libraries it adds to vanilla and Forge/NeoForge (every library not hosted by Mojang, Forge or NeoForge; on
+    NeoForge the client too, which NeoForge loads from there) go on the class path, and its native jars in the natives
+    folder;
+  - on Forge, its versions of vanilla's and Forge's libraries (newer ASM, Gson, ...) replace the game's or join them
+    (JOML), and the Mixin
     tweaker and configs it passes on the command line come from a jar in the mods folder (MIXIN_JAR), which Forge
     starts the same way;
   - on NeoForge, the client's LWJGL agent (META-INF/dawn/lwjgl-agent.jar) starts with the game.
@@ -170,11 +172,6 @@ def stored(entry):
     return relative
 
 
-def is_mod(path):
-    with zipfile.ZipFile(path) as jar:
-        return "META-INF/neoforge.mods.toml" in jar.namelist()
-
-
 def allowed(entry, os_name):
     """Whether a library's launcher "rules" allow it on this OS: none means yes, else the last rule that matches."""
     rules = entry.get("rules")
@@ -250,19 +247,16 @@ def fetch():
                     lines.append("replace %s %s %s" % (folder, version, stored(entry)))
                 continue
             relative = stored(entry)
-            if is_mod(os.path.join(DEPS, relative)):
-                mods.append(relative)
-            else:
-                lines.append(relative)
+            lines.append(relative)
+            agent = lwjgl_agent(relative)
+            if agent:
+                lines.append("agent " + agent)
         for native in manifest.get("native_libraries", []):
             entry = (native.get("natives") or {}).get(os_name)
             if entry:
                 lines.append("native " + stored(entry))
         for mod in mods:
             shutil.copy(os.path.join(DEPS, mod), mods_folder)
-            agent = lwjgl_agent(mod)
-            if agent:
-                lines.append("agent " + agent)
         configs = launch_mixins(manifest)
         if configs is not None:
             write_mixin_jar(os.path.join(mods_folder, MIXIN_JAR), configs)
