@@ -50,6 +50,11 @@ tasks.shadowJar {
     relocate("ing.prometheusreengineer.jsonproxy", "$shadow.jsonproxy")
     relocate("ing.prometheusreengineer.verity.api", "$shadow.verity")
     exclude("org/jetbrains/annotations/**", "org/intellij/**", "META-INF/maven/**", "META-INF/*.kotlin_module", "**/module-info.class")
+    manifest {
+        // On NeoForge the loader adds the patch as a mod file: without a mod type, FML 11+ refuses it, and ModLauncher
+        // 9+'s GAME layer needs a module name.
+        attributes("FMLModType" to "GAMELIBRARY", "Automatic-Module-Name" to "prometheus.dawn")
+    }
 }
 
 tasks.jar {
