@@ -34,6 +34,12 @@
       ]
     }
   ],
+  "files": [
+    {
+      "from": ".github/verity/fml.toml",
+      "to": "config/fml.toml"
+    }
+  ],
   "jvm": {
     "memoryMb": 3072,
     "args": [
