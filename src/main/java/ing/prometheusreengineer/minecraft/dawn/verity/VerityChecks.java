@@ -105,6 +105,9 @@ public final class VerityChecks {
             Thread.sleep(500);
         }
         Verity.pass("pinner installed in Feather's cosmetics handler");
+        Verity.test("the pinner refreshes the wardrobe on a loadout change", () -> {
+            if (!CosmeticPinner.refreshesWardrobe()) throw new AssertionError("dawn's loadout-changed event wasn't found");
+        });
         return true;
     }
 

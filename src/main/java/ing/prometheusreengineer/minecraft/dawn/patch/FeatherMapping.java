@@ -241,6 +241,44 @@ record FeatherMapping(String handlerClass, String equippedField, String cosmetic
                 .getDeclaredMethod(resolveSlugsMethod, Collection.class, String.class));
     }
 
+    /**
+     * Fires the handler's loadout-changed event, as Dawn does after its own changes: the wardrobe rebuilds what it shows
+     * as equipped (its 3D preview too) only then, so a loadout pinned without it stays stale until the next tab.
+     * <br>
+     * Found by shape on the live handler: its one RxJava {@code Subject<E>} field, fired with the one static no-arg
+     * {@code E} factory, so it needs no cached name. Null if the shape isn't there.
+     */
+    static @Nullable Runnable changeNotifier(Object handler) {
+        try {
+            Field subject = null;
+            for (Field field : handler.getClass().getDeclaredFields()) {
+                if (!(field.getGenericType() instanceof ParameterizedType type)
+                        || !(type.getRawType() instanceof Class<?> raw) || !raw.getName().endsWith(".subjects.Subject")
+                        || type.getActualTypeArguments().length != 1) continue;
+                if (subject != null) return null;               // ambiguous: do not guess
+                subject = field;
+            }
+            if (subject == null) return null;
+            ParameterizedType type = (ParameterizedType) subject.getGenericType();
+            if (!(type.getActualTypeArguments()[0] instanceof Class<?> event)) return null;
+            Method factory = accessible(only(event, "static no-arg event factory", m ->
+                    Modifier.isStatic(m.getModifiers()) && m.getParameterCount() == 0 && m.getReturnType() == event));
+            Method onNext = ((Class<?>) type.getRawType()).getMethod("onNext", Object.class);
+            subject.setAccessible(true);
+            Object target = subject.get(handler);
+            return () -> {
+                try {
+                    onNext.invoke(target, factory.invoke(null));
+                } catch (ReflectiveOperationException e) {
+                    throw new IllegalStateException(e);
+                }
+            };
+        } catch (Throwable t) {
+            log.warn("feather mapping: no loadout-changed event: %s", t.toString());
+            return null;
+        }
+    }
+
     @Contract("_ -> param1")
     private static @NotNull Method accessible(@NotNull Method method) {
         method.setAccessible(true);
