@@ -8,11 +8,12 @@ import ing.prometheusreengineer.minecraft.dawn.rules.GetProfile;
 import ing.prometheusreengineer.minecraft.dawn.rules.PutEquippedCosmetics;
 import ing.prometheusreengineer.verity.api.Verity;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -53,7 +54,6 @@ final class SignedInChecks {
     private final String user;
     private final boolean pin;
     private final long deadline;
-    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     SignedInChecks(String apiUrl, String user, boolean pin, long deadline) {
         this.apiUrl = apiUrl;
@@ -63,25 +63,25 @@ final class SignedInChecks {
     }
 
     void run() throws InterruptedException {
-        if (!await(SIGNED_IN, () -> GetProfile.INSTANCE.userIdOrNull() != null,
+        if (!await(SIGNED_IN, () -> GetProfile.userId() != null,
                 "dawn never fetched its profile, so it didn't sign in")) {
             return;
         }
         Verity.test(SIGNED_IN, () -> {
-            String actual = GetProfile.INSTANCE.userIdOrNull();
+            String actual = GetProfile.userId();
             if (!user.equals(actual)) throw new AssertionError("signed in as " + actual + ", not " + user);
         });
 
-        if (await(OWNED, () -> GetOwnedCosmetics.INSTANCE.getAnswered() >= 0, "dawn never asked for owned cosmetics")) {
+        if (await(OWNED, () -> GetOwnedCosmetics.answered() >= 0, "dawn never asked for owned cosmetics")) {
             Verity.test(OWNED, () -> {
-                int owned = GetOwnedCosmetics.INSTANCE.getAnswered();
-                int catalog = GetAvailableCosmetics.INSTANCE.getCosmetics().size();
+                int owned = GetOwnedCosmetics.answered();
+                int catalog = GetAvailableCosmetics.cosmetics().size();
                 if (owned != catalog) throw new AssertionError("answered with " + owned + " of " + catalog);
             });
         }
 
         // what the proxy holds now, which the checks add to and go back to
-        Map<String, Object> base = new LinkedHashMap<>(PutEquippedCosmetics.INSTANCE.getCurrentlyEquipped());
+        Map<String, Object> base = PutEquippedCosmetics.slots();
         List<Map.Entry<String, String>> picked = pick(base);
         if (picked.size() < 2) {
             Verity.fail(EQUIP, "the catalog has " + picked.size() + " free loadout slot(s), the checks need 2");
@@ -99,7 +99,7 @@ final class SignedInChecks {
             Object answer = put(one);
             check(id.equals(Json.get(answer, "equipped.slots." + type + ".value")), "the answer has " + answer);
             check(PutEquippedCosmetics.slugs().contains(id), "the proxy holds " + PutEquippedCosmetics.slugs());
-            String saved = read(PutEquippedCosmetics.INSTANCE.getEQUIPPED_FILE());
+            String saved = read(PutEquippedCosmetics.file());
             check(saved.contains(id), "equipped.json holds " + saved);
             Object read = get();
             check(id.equals(Json.get(read, "equipped.slots." + type + ".value")), "GET answered " + read);
@@ -144,7 +144,7 @@ final class SignedInChecks {
     private static List<Map.Entry<String, String>> pick(Map<String, Object> loadout) {
         List<Map.Entry<String, String>> picked = new ArrayList<>();
         Set<String> slots = new HashSet<>(loadout.keySet());
-        for (Map.Entry<String, String> entry : new TreeMap<>(GetAvailableCosmetics.INSTANCE.getTypes()).entrySet()) {
+        for (Map.Entry<String, String> entry : new TreeMap<>(GetAvailableCosmetics.types()).entrySet()) {
             String type = entry.getValue();
             if (type.startsWith("COSMETIC_TYPE_") && !type.contains("EMOTE") && slots.add(type)) {
                 picked.add(entry);
@@ -161,34 +161,48 @@ final class SignedInChecks {
 
     /** Sends {@code loadout} as the whole loadout, as the wardrobe does. */
     private Object put(Map<String, Object> loadout) {
-        String body = Json.write(Json.map("slots", loadout));
-        return send(HttpRequest.newBuilder(URI.create(apiUrl + "/cosmetics/equipped"))
-                .header("Content-Type", "application/json")
-                .PUT(HttpRequest.BodyPublishers.ofString(body)));
+        return send("PUT", Json.write(Json.map("slots", loadout)));
     }
 
     private Object get() {
-        return send(HttpRequest.newBuilder(URI.create(apiUrl + "/cosmetics/equipped")).GET());
+        return send("GET", null);
     }
 
-    private Object send(HttpRequest.Builder request) {
+    private Object send(String method, String body) {
         try {
-            HttpResponse<byte[]> response =
-                    http.send(request.timeout(Duration.ofSeconds(15)).build(), HttpResponse.BodyHandlers.ofByteArray());
-            String text = new String(response.body(), StandardCharsets.UTF_8);
-            check(response.statusCode() == 200, "the proxy answered " + response.statusCode() + ": " + text);
+            HttpURLConnection connection = (HttpURLConnection) new URL(apiUrl + "/cosmetics/equipped").openConnection();
+            connection.setConnectTimeout((int) Duration.ofSeconds(10).toMillis());
+            connection.setReadTimeout((int) Duration.ofSeconds(15).toMillis());
+            connection.setRequestMethod(method);
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json");
+                try (OutputStream out = connection.getOutputStream()) {
+                    out.write(body.getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            int status = connection.getResponseCode();
+            String text = readAll(status >= 400 ? connection.getErrorStream() : connection.getInputStream());
+            check(status == 200, "the proxy answered " + status + ": " + text);
             return Json.parse(text);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new AssertionError("interrupted", e);
         } catch (IOException e) {
             throw new AssertionError("the proxy didn't answer: " + e, e);
         }
     }
 
+    private static String readAll(InputStream in) throws IOException {
+        if (in == null) return "";
+        try (InputStream stream = in) {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            for (int n; (n = stream.read(buffer)) > 0; ) out.write(buffer, 0, n);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        }
+    }
+
     private static String read(Path file) {
         try {
-            return Files.readString(file);
+            return new String(Files.readAllBytes(file), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new AssertionError("can't read " + file + ": " + e, e);
         }

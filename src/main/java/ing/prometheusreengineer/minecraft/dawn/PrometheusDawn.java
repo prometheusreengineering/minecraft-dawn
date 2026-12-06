@@ -34,7 +34,7 @@ public final class PrometheusDawn implements PrometheusPatch {
         DawnFolder.set(context.folder());
         migrate(Paths.get("prometheus", "dawn").toAbsolutePath(), context.folder());
 
-        PrometheusDawnConfig config = PrometheusDawnConfig.ConfigFactory.load();
+        PrometheusDawnConfig config = PrometheusDawnConfig.load();
         if (!config.enabled()) {
             log.info("patch: disabled by prometheus.dawn.enabled=false");
             VerityChecks.notStarted("disabled by prometheus.dawn.enabled=false");
@@ -119,7 +119,7 @@ public final class PrometheusDawn implements PrometheusPatch {
             .upstream(config.upstream())
             .routePrefix(config.prefix())
             .verbose(config.verbose())
-            .rules(PrometheusDawnRules.getRules()));
+            .rules(PrometheusDawnRules.rules()));
         proxy.start();
         return proxy;
     }

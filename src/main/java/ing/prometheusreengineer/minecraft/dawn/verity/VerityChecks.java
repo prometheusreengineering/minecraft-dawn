@@ -76,7 +76,7 @@ public final class VerityChecks {
             }
 
             String user = System.getProperty(DAWN_USER);
-            if (user != null && !user.isBlank()) {
+            if (user != null && !user.trim().isEmpty()) {
                 new SignedInChecks(apiUrl, user, pin, deadline).run();
             }
         } catch (InterruptedException e) {
@@ -109,6 +109,6 @@ public final class VerityChecks {
     }
 
     private static int catalogSize() {
-        return GetAvailableCosmetics.INSTANCE.getCosmetics().size();
+        return GetAvailableCosmetics.cosmetics().size();
     }
 }
