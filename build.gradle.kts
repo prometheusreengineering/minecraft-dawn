@@ -9,7 +9,6 @@ description = "The Prometheus' patch for Dawn Client"
 
 repositories {
     mavenCentral()
-    mavenLocal() // TEMP: jsonproxy 1.1.0 until it is released
     maven("https://maven.prometheusreengineer.ing/") { name = "Prometheus" }
 }
 
