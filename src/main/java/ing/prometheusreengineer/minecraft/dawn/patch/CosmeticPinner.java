@@ -45,8 +45,6 @@ public final class CosmeticPinner {
     private static volatile Object handler;
     private static volatile Method localUuid, resolveSlugs;
     private static volatile PinnedMap equipped;
-    /** Fires Dawn's loadout-changed event, so the wardrobe shows the pinned loadout; null if it wasn't found. */
-    private static volatile Runnable changed;
     /** How many cosmetics are currently pinned, so a retry only logs on a change. */
     private static volatile int applied = -1;
     /** Why the pinner gave up, once it has; null while it's waiting or installed. */
@@ -73,11 +71,6 @@ public final class CosmeticPinner {
     /** Whether the pinner holds Dawn's cosmetics map: Feather's names resolved and its handler was found. */
     public static boolean isInstalled() {
         return handler != null;
-    }
-
-    /** Whether a pinned loadout fires Dawn's loadout-changed event, so the wardrobe shows it at once. */
-    public static boolean refreshesWardrobe() {
-        return changed != null;
     }
 
     /** How many cosmetics are pinned on the local player now: 0 until the first loadout resolves. */
@@ -120,8 +113,6 @@ public final class CosmeticPinner {
             field.set(found, equipped);     // a non-static final field is writable once setAccessible succeeds
             localUuid = mapping.uuidMethod(loader);
             resolveSlugs = mapping.slugMethod(loader);
-            changed = FeatherMapping.changeNotifier(found);
-            if (changed == null) log.warn("loadout: the wardrobe won't refresh when it changes until the next tab");
             handler = found;                // published last: apply() only runs against a complete install
 
             // The proxy taps the catalogue response before Dawn has parsed it, so the slug
@@ -142,9 +133,6 @@ public final class CosmeticPinner {
             List<?> cosmetics = desired.isEmpty()
                     ? List.of() : (List<?>) resolveSlugs.invoke(handler, desired, "Prometheus pin");
             equipped.pin(uuid, cosmetics.isEmpty() ? null : cosmetics);
-            // what Dawn does after it changes a loadout itself: the wardrobe rebuilds its equipped state and preview
-            Runnable notify = changed;
-            if (notify != null) notify.run();
             if (cosmetics.size() != applied) {
                 applied = cosmetics.size();
                 log.info("loadout: pinned %d of %d cosmetic(s) on %s", cosmetics.size(), desired.size(), uuid);
