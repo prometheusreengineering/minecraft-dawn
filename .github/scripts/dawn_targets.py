@@ -8,17 +8,21 @@
   dawn_targets.py fetch            Downloads, for this OS, every Forge and NeoForge target's Dawn files into
                                    deps/dawn/store/ (by SHA-1, so targets share them and a cache can keep them), puts
                                    its mod jars in deps/dawn/<target>/mods/ and lists the rest in
-                                   deps/dawn/<target>/classpath.txt for ClasspathAgent: libraries for the class path,
-                                   native jars (marked "native") to extract into the natives folder.
+                                   deps/dawn/<target>/classpath.txt for ClasspathAgent.
 
 Dawn has no public list of its versions, but each one's manifest is public
 (api.dawn.gg/v2/deployments/game/stable/<minecraft>-<loader>/manifest.json, as Dawn Loader asks for it), and a version
 Dawn doesn't ship answers 412. So plan asks for every Minecraft release from 1.8.9 on, for Forge, Fabric and NeoForge.
 
 Fabric targets get Dawn Loader standalone (verity.json), which downloads Dawn's client itself. On Forge and NeoForge,
-Dawn's launcher installs the client: its mods (Forge) or its client jar (NeoForge, a library with
-neoforge.mods.toml) go in the mods folder, and the libraries it adds to vanilla and Forge/NeoForge (every library not
-hosted by Mojang, Forge or NeoForge) on the class path, and this OS's native jars in the natives folder.
+Dawn's launcher installs the client, and fetch does what it does, for this OS (the libraries' "rules"):
+  - its mods (Forge) or its client jar (NeoForge, a library with neoforge.mods.toml) go in the mods folder;
+  - the libraries it adds to vanilla and Forge/NeoForge (every library not hosted by Mojang, Forge or NeoForge) go on
+    the class path, and its native jars in the natives folder;
+  - on Forge, its versions of vanilla's and Forge's libraries (newer ASM, Gson, ...) replace the game's, and the Mixin
+    tweaker and configs it passes on the command line come from a jar in the mods folder (MIXIN_JAR), which Forge
+    starts the same way;
+  - on NeoForge, the client's LWJGL agent (META-INF/dawn/lwjgl-agent.jar) starts with the game.
 """
 import hashlib
 import json
@@ -39,6 +43,12 @@ LOADERS = ("forge", "fabric", "neoforge")
 # Libraries Verity installs itself, with vanilla and the loader.
 NOT_DAWN = {"libraries.minecraft.net", "launcher.mojang.com", "piston-data.mojang.com", "files.minecraftforge.net",
             "maven.minecraftforge.net", "maven.neoforged.net", "maven.fabricmc.net"}
+# Not Dawn's: the game itself and Forge, which Verity installs (plan pins the Forge build Dawn uses).
+GAME_JARS = {"launcher.mojang.com", "files.minecraftforge.net"}
+FORGE = "net/minecraftforge/forge"
+MIXIN_TWEAKER = "org.spongepowered.asm.launch.MixinTweaker"
+MIXIN_JAR = "dawn-launch-mixins.jar"
+LWJGL_AGENT = "META-INF/dawn/lwjgl-agent.jar"
 DEPS = os.path.join("deps", "dawn")
 AGENT = "deps/dawn/classpath-agent.jar"
 USER_AGENT = "prometheus-dawn-ci"
@@ -81,14 +91,15 @@ def loader_version(target, manifest):
     if target.endswith("-neoforge"):
         return manifest.get("neoforge_version")
     minecraft = target[:-len("-forge")]
+    prefix = "forge-%s-" % minecraft
     for library in manifest.get("libraries", []):
-        name = library["name"].split("/")[-1]
-        prefix = "forge-%s-" % minecraft
-        if name.startswith(prefix):
-            version = name[len(prefix):].split("-")[0]
-            if version.count(".") == 3 and version.replace(".", "").isdigit():
-                return version
-    return None  # e.g. 1.12.2's "14.23.5.forge": Verity's recommended build
+        # the file it downloads: 1.12.2's is named forge-1.12.2-14.23.5.forge.jar, but its URL has the real build
+        for name in (library["url"].split("/")[-1], library["name"].split("/")[-1]):
+            if name.startswith(prefix):
+                version = name[len(prefix):].split("-")[0]
+                if version.count(".") == 3 and version.replace(".", "").isdigit():
+                    return version
+    return None  # Verity's recommended build
 
 
 def plan(profile_path):
@@ -164,6 +175,56 @@ def is_mod(path):
         return "META-INF/neoforge.mods.toml" in jar.namelist()
 
 
+def allowed(entry, os_name):
+    """Whether a library's launcher "rules" allow it on this OS: none means yes, else the last rule that matches."""
+    rules = entry.get("rules")
+    if not rules:
+        return True
+    allow = False
+    for rule in rules:
+        os_rule = (rule.get("os") or {}).get("name")
+        if os_rule is None or os_rule == os_name.split("-")[0]:
+            allow = rule.get("action") == "allow"
+    return allow
+
+
+def maven(entry):
+    """(folder, version) of a library's Maven path: org/ow2/asm/asm-all/5.2/asm-all-5.2.jar -> org/ow2/asm/asm-all, 5.2"""
+    parts = entry["name"].split("/")
+    return "/".join(parts[:-2]), parts[-2]
+
+
+def launch_mixins(manifest):
+    """The Mixin configs Dawn's launcher passes with the Mixin tweaker (Forge), or None when it passes no tweaker."""
+    args = manifest.get("minecraft_arguments", "").split()
+    pairs = list(zip(args, args[1:]))
+    if ("--tweakClass", MIXIN_TWEAKER) not in pairs:
+        return None
+    return [value for option, value in pairs if option in ("--mixin", "--mixin.config")]
+
+
+def write_mixin_jar(path, configs):
+    """A jar Forge loads as a tweaker, which starts Mixin with these configs, as the launcher's arguments do."""
+    manifest = "Manifest-Version: 1.0\nTweakClass: %s\nTweakOrder: 0\nMixinConfigs: %s\n" % (MIXIN_TWEAKER, ",".join(configs))
+    with zipfile.ZipFile(path, "w") as jar:
+        jar.writestr("META-INF/MANIFEST.MF", manifest)
+
+
+def lwjgl_agent(mod):
+    """The client's LWJGL agent, copied out of its jar into the store, or None when it has none."""
+    with zipfile.ZipFile(os.path.join(DEPS, mod)) as jar:
+        if LWJGL_AGENT not in jar.namelist():
+            return None
+        body = jar.read(LWJGL_AGENT)
+    relative = "store/%s/lwjgl-agent.jar" % hashlib.sha1(body).hexdigest()
+    path = os.path.join(DEPS, relative)
+    if not os.path.isfile(path):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(body)
+    return relative
+
+
 def fetch():
     os_name = this_os()
     targets = sorted(t for t in os.listdir(DEPS) if os.path.isfile(os.path.join(DEPS, t, "manifest.json")))
@@ -173,27 +234,47 @@ def fetch():
         mods_folder = os.path.join(DEPS, target, "mods")
         shutil.rmtree(mods_folder, ignore_errors=True)
         os.makedirs(mods_folder)
-        classpath = []
+        lines, mods = [], []
         for entry in manifest.get("mods", []):
-            shutil.copy(os.path.join(DEPS, stored(entry)), mods_folder)
+            if allowed(entry, os_name):
+                mods.append(stored(entry))
         for entry in manifest.get("libraries", []):
-            if urlparse(entry["url"]).netloc in NOT_DAWN:
+            if not allowed(entry, os_name):
+                continue
+            host = urlparse(entry["url"]).netloc
+            if host in GAME_JARS:
+                continue
+            if host in NOT_DAWN:
+                folder, version = maven(entry)
+                if target.endswith("-forge") and folder != FORGE:
+                    lines.append("replace %s %s %s" % (folder, version, stored(entry)))
                 continue
             relative = stored(entry)
             if is_mod(os.path.join(DEPS, relative)):
-                shutil.copy(os.path.join(DEPS, relative), mods_folder)
+                mods.append(relative)
             else:
-                classpath.append(relative)
+                lines.append(relative)
         for native in manifest.get("native_libraries", []):
             entry = (native.get("natives") or {}).get(os_name)
             if entry:
-                classpath.append("native " + stored(entry))
+                lines.append("native " + stored(entry))
+        for mod in mods:
+            shutil.copy(os.path.join(DEPS, mod), mods_folder)
+            agent = lwjgl_agent(mod)
+            if agent:
+                lines.append("agent " + agent)
+        configs = launch_mixins(manifest)
+        if configs is not None:
+            write_mixin_jar(os.path.join(mods_folder, MIXIN_JAR), configs)
         with open(os.path.join(DEPS, target, "classpath.txt"), "w", encoding="utf-8", newline="\n") as f:
             f.write("# %s on %s, from Dawn's manifest\n" % (target, os_name))
-            f.write("\n".join(classpath) + "\n")
-        natives = sum(1 for line in classpath if line.startswith("native "))
-        print("%s: %d mod(s), %d class path jar(s), %d native jar(s) for %s"
-              % (target, len(os.listdir(mods_folder)), len(classpath) - natives, natives, os_name))
+            f.write("\n".join(lines) + "\n")
+        kinds = {}
+        for line in lines:
+            kind = line.split(" ")[0] if line.split(" ")[0] in ("replace", "native", "agent") else "library"
+            kinds[kind] = kinds.get(kind, 0) + 1
+        print("%s on %s: %d mod(s), %s" % (target, os_name, len(os.listdir(mods_folder)),
+                                           ", ".join("%d %s" % (n, k) for k, n in sorted(kinds.items()))))
 
 
 def main():

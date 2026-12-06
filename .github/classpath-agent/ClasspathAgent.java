@@ -2,29 +2,42 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.instrument.Instrumentation;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.net.URL;
+import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.Enumeration;
+import java.util.List;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
 /**
- * Installs a Dawn version's libraries and natives in the game, as Dawn's launcher does: Verity only installs mods, so
- * the Forge and NeoForge targets get the rest this way. Attached with {@code -javaagent} (verity.json), it reads
- * {@code <its folder>/<minecraft>-<loader>/classpath.txt}, written by {@code .github/scripts/dawn_targets.py fetch}:
- * one jar per line, relative to its folder, and {@code native <jar>} for a jar of native libraries. A target without
- * that file (Fabric, where Dawn Loader standalone fetches Dawn itself) is left alone.
+ * Installs a Dawn version's libraries, natives and agents in the game, as Dawn's launcher does: Verity only installs
+ * mods, so the Forge and NeoForge targets get the rest this way. Attached with {@code -javaagent} (verity.json), it
+ * reads {@code <its folder>/<minecraft>-<loader>/classpath.txt}, written by {@code .github/scripts/dawn_targets.py
+ * fetch}, with paths relative to its folder. One line each:
+ * <ul>
+ *   <li>{@code <jar>}: a library, added to the class path;</li>
+ *   <li>{@code replace <maven folder> <version> <jar>}: Dawn's version of a library (Forge, where Dawn's launcher uses
+ *       newer ASM, Gson, ...), put in place of the game's when that's another version;</li>
+ *   <li>{@code native <jar>}: native libraries, extracted into the first folder of {@code java.library.path} (the
+ *       instance's natives folder, where Dawn looks for its browser), as launchers extract them;</li>
+ *   <li>{@code agent <jar>}: a Java agent Dawn's launcher starts the game with, added to the class path and started.</li>
+ * </ul>
+ * A target without that file (Fabric, where Dawn Loader standalone fetches Dawn itself) is left alone.
  * <br>
- * The jars go to the system class loader, which LaunchWrapper copies at start (Forge 1.8.9, 1.12.2), and to
- * {@code java.class.path} (and {@code legacyClassPath} when set), which NeoForge's launchers read. Native jars are
- * extracted into the first folder of {@code java.library.path} (the instance's natives folder, where Dawn looks for
- * its browser), as launchers extract them.
+ * Libraries go to the system class loader, which LaunchWrapper copies at start (Forge 1.8.9, 1.12.2), and to
+ * {@code java.class.path} (and {@code legacyClassPath} when set), which NeoForge's launchers read.
  */
 public final class ClasspathAgent {
-    private static final String NATIVE = "native ";
+    private static final String REPLACE = "replace ", NATIVE = "native ", AGENT = "agent ";
 
     private ClasspathAgent() {}
 
@@ -34,30 +47,49 @@ public final class ClasspathAgent {
         Path folder = Paths.get(ClasspathAgent.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent();
         Path list = folder.resolve(dawnTarget(target)).resolve("classpath.txt");
         if (!Files.isRegularFile(list)) {
-            System.err.println("[dawn-classpath] " + target + ": no " + list + ", nothing to add");
+            log(target + ": no " + list + ", nothing to add");
             return;
         }
         Path natives = nativesFolder();
+        List<String[]> replacements = new ArrayList<>();
+        List<Path> agents = new ArrayList<>();
         StringBuilder added = new StringBuilder();
         int jars = 0, extracted = 0;
         for (String line : Files.readAllLines(list, StandardCharsets.UTF_8)) {
             line = line.trim();
             if (line.isEmpty() || line.startsWith("#")) continue;
-            if (line.startsWith(NATIVE)) {
+            if (line.startsWith(REPLACE)) {
+                String[] parts = line.substring(REPLACE.length()).trim().split(" ", 3);
+                replacements.add(new String[]{parts[0], parts[1], existing(folder, parts[2], list).toString()});
+            } else if (line.startsWith(NATIVE)) {
                 if (natives == null) throw new IllegalStateException("no java.library.path to extract " + line + " into");
                 extracted += extract(existing(folder, line.substring(NATIVE.length()).trim(), list), natives);
-                continue;
+            } else {
+                boolean agent = line.startsWith(AGENT);
+                Path jar = existing(folder, agent ? line.substring(AGENT.length()).trim() : line, list);
+                inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile()));
+                added.append(File.pathSeparator).append(jar);
+                if (agent) agents.add(jar);
+                else jars++;
             }
-            Path jar = existing(folder, line, list);
-            inst.appendToSystemClassLoaderSearch(new JarFile(jar.toFile()));
-            added.append(File.pathSeparator).append(jar);
-            jars++;
         }
+        int replaced = replacements.isEmpty() ? 0 : replace(replacements);
         System.setProperty("java.class.path", System.getProperty("java.class.path", "") + added);
         String legacy = System.getProperty("legacyClassPath");
         if (legacy != null) System.setProperty("legacyClassPath", legacy + added);
-        System.err.println("[dawn-classpath] " + target + ": added " + jars + " jar(s), extracted " + extracted
-                + " native file(s)" + (natives == null ? "" : " into " + natives));
+        log(target + ": added " + jars + " jar(s), replaced " + replaced + ", extracted " + extracted + " native file(s)"
+                + (natives == null ? "" : " into " + natives));
+        for (Path jar : agents) {
+            String main;
+            try (JarFile file = new JarFile(jar.toFile())) {
+                main = file.getManifest().getMainAttributes().getValue("Premain-Class");
+            }
+            if (main == null) throw new IllegalStateException(jar + " has no Premain-Class");
+            Method premain = Class.forName(main, true, ClassLoader.getSystemClassLoader())
+                    .getMethod("premain", String.class, Instrumentation.class);
+            premain.invoke(null, null, inst);
+            log(target + ": started agent " + main + " from " + jar.getFileName());
+        }
     }
 
     /** {@code <minecraft>-<loader>}: Verity adds the loader's version to the ids of targets that pin one. */
@@ -69,6 +101,40 @@ public final class ClasspathAgent {
             }
         }
         return target;
+    }
+
+    /**
+     * Puts each replacement where the game's copy of that library is on the system class path. Only Java 8's
+     * class loader (Forge's LaunchWrapper games) can be changed like this: it rebuilds its class path, which
+     * LaunchWrapper copies when it starts, before anything from it is loaded.
+     */
+    private static int replace(List<String[]> replacements) throws ReflectiveOperationException, IOException {
+        ClassLoader system = ClassLoader.getSystemClassLoader();
+        if (!(system instanceof URLClassLoader)) {
+            throw new IllegalStateException("can only replace libraries on Java 8, not " + System.getProperty("java.version"));
+        }
+        List<URL> urls = new ArrayList<>();
+        int replaced = 0;
+        for (URL url : ((URLClassLoader) system).getURLs()) {
+            String path = url.toString().replace('\\', '/');
+            URL with = url;
+            for (String[] replacement : replacements) {
+                URL dawn = Paths.get(replacement[2]).toUri().toURL();
+                String library = "/" + replacement[0] + "/";
+                if (path.contains(library) && !path.contains(library + replacement[1] + "/")) {
+                    log("replacing " + url + " with " + dawn);
+                    with = dawn;
+                    replaced++;
+                    break;
+                }
+            }
+            urls.add(with);
+        }
+        Field ucp = URLClassLoader.class.getDeclaredField("ucp");
+        ucp.setAccessible(true);
+        Constructor<?> classPath = ucp.getType().getConstructor(URL[].class);
+        ucp.set(system, classPath.newInstance((Object) urls.toArray(new URL[0])));
+        return replaced;
     }
 
     private static Path existing(Path folder, String relative, Path list) {
@@ -83,7 +149,10 @@ public final class ClasspathAgent {
         return Paths.get(path.split(File.pathSeparator)[0]).toAbsolutePath();
     }
 
-    /** The jar's files, without META-INF, into the folder; a file already there with the same size is kept. */
+    /**
+     * The jar's files, without META-INF, into the folder, executable (Dawn's browser starts helper programs from
+     * there); a file already there with the same size is kept.
+     */
     private static int extract(Path jar, Path into) throws IOException {
         int count = 0;
         try (JarFile file = new JarFile(jar.toFile())) {
@@ -97,9 +166,14 @@ public final class ClasspathAgent {
                 try (InputStream in = file.getInputStream(entry)) {
                     Files.copy(in, out, StandardCopyOption.REPLACE_EXISTING);
                 }
+                out.toFile().setExecutable(true, false);
                 count++;
             }
         }
         return count;
+    }
+
+    private static void log(String message) {
+        System.err.println("[dawn-classpath] " + message);
     }
 }
