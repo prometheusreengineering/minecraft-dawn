@@ -9,7 +9,11 @@ description = "The Prometheus' patch for Dawn Client"
 
 repositories {
     mavenCentral()
-    maven("https://maven.prometheusreengineer.ing/") { name = "Prometheus" }
+    // our artifacts come only from our repository: Maven Central is never asked for them (it answers 429 under load)
+    exclusiveContent {
+        forRepository { maven("https://maven.prometheusreengineer.ing/") { name = "Prometheus" } }
+        filter { includeGroupAndSubgroups("ing.prometheusreengineer") }
+    }
 }
 
 // Bundled into the jar and renamed under ing.prometheusreengineer.minecraft.dawn.shadow: the Prometheus loader adds the jar to the
