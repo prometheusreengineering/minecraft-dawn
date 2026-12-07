@@ -29,7 +29,9 @@
     "args": [
       "-Ddawn.ipc.enabled=true",
       "-Dprometheus.replay.hosts=api.dawn.gg",
-      "-Dprometheus.replay.address=127.0.0.1"
+      "-Dprometheus.replay.address=127.0.0.1",
+      "-XX:TieredStopAtLevel=1",
+      "-XX:+UseSerialGC"
     ]
   },
   "display": {
