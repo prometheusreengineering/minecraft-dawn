@@ -49,8 +49,7 @@
     ]
   },
   "display": {
-    "mode": "headless",
-    "maxFps": 10
+    "mode": "headless"
   },
   "run": {
     "assets": "none"
