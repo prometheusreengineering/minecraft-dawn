@@ -43,7 +43,9 @@
   "jvm": {
     "memoryMb": 3072,
     "args": [
-      "-Ddawn.ipc.enabled=true"
+      "-Ddawn.ipc.enabled=true",
+      "-XX:TieredStopAtLevel=1",
+      "-XX:+UseSerialGC"
     ]
   },
   "display": {
