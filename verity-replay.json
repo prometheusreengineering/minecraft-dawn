@@ -35,7 +35,11 @@
     ]
   },
   "display": {
-    "mode": "headless"
+    "mode": "headless",
+    "maxFps": 10
+  },
+  "run": {
+    "assets": "none"
   },
   "test": {
     "startupTimeoutSec": 900,
