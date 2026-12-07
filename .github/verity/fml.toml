@@ -1,0 +1,4 @@
+# NeoForge's settings for the CI games (Verity copies this into each game's config folder).
+# NeoForge 1.21.1 to 1.21.8 load this file twice, the second time while their early loading window starts, which
+# then sometimes reads a setting mid-reload and crashes. The games run without that window; NeoForge adds the rest.
+earlyWindowControl = false

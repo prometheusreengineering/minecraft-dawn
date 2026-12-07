@@ -1,6 +1,6 @@
 {
   "name": "prometheus-dawn",
-  "description": "The Prometheus loader (only stage 0 is installed; .github/scripts/verity_profile.sh points it at the core and this patch) with Dawn Loader standalone (dawn-standalone.jar, which downloads Dawn's client when the game starts) and Fabric API, on an offline account, started with dawn.ipc.enabled=true as Dawn's launcher does: Dawn runs without a Dawn login. verity/VerityChecks checks what that run does: the proxy takes Dawn's requests and unlocks its catalog, and the pinner finds Dawn's cosmetics map.",
+  "description": "The Prometheus loader (only stage 0 is installed; .github/scripts/verity_profile.sh points it at the core and this patch) with Dawn, on an offline account, started with dawn.ipc.enabled=true as Dawn's launcher does: Dawn runs without a Dawn login. In CI, .github/scripts/dawn_targets.py replaces the targets with every version Dawn ships: Fabric ones get Dawn Loader standalone (which downloads Dawn's client when the game starts) and Fabric API, Forge and NeoForge ones get Dawn's client from its manifest (mods, plus its libraries through deps/dawn/classpath-agent.jar). verity/VerityChecks checks what that run does: the proxy takes Dawn's requests and unlocks its catalog, and the pinner finds Dawn's cosmetics map.",
   "targets": [
     {
       "minecraft": "1.20.1",
@@ -22,10 +22,22 @@
     },
     {
       "path": "deps/dawn-standalone.jar",
-      "match": "always"
+      "match": "always",
+      "loaders": [
+        "fabric"
+      ]
     },
     {
-      "modrinth": "fabric-api"
+      "modrinth": "fabric-api",
+      "loaders": [
+        "fabric"
+      ]
+    }
+  ],
+  "files": [
+    {
+      "from": ".github/verity/fml.toml",
+      "to": "config/fml.toml"
     }
   ],
   "jvm": {

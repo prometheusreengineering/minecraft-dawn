@@ -1,7 +1,10 @@
 name: Verity
 
-# Builds the patch, then boots it with Dawn Loader standalone on a few Minecraft versions, headless on Linux and
-# Windows, with Verity, and checks in game that the patch works (verity/VerityChecks.java).
+# Builds the patch, then boots it with Dawn on every Minecraft version Dawn ships, headless on Linux and Windows, with
+# Verity, and checks in game that the patch works (verity/VerityChecks.java). Dawn has no public version list, so the
+# build job asks for each version's manifest (.github/scripts/dawn_targets.py plan): a version Dawn adds is tested from
+# its next run on, and one it drops stops being tested. Fabric versions get Dawn Loader standalone; Forge and NeoForge
+# ones get Dawn's client from the manifest, as Dawn's launcher installs it (dawn_targets.py fetch, ClasspathAgent).
 #
 # The games use Verity's offline account, so no client signs in to Microsoft. The verity jobs run Dawn without a Dawn
 # login and check its anonymous requests. The replay job signs Dawn in to a recorded session of the test account
@@ -35,11 +38,10 @@ env:
   # Dawn Loader standalone: a Fabric mod that downloads Dawn's client when the game starts.
   DAWN_LOADER: https://cdn.dawn.gg/files/standalone/libraries/dawn-standalone.jar
   # The Prometheus loader the games start with: the patch has no entry points of its own. Built from this ref of
-  # prometheus-minecraft until its release carries stage 0 and the core.
-  LOADER_REF: feat/patch-init
-  # The minecraft-lib the core ships (patches use the core's copy in game). Built from this ref of minecraft-lib until
-  # the version the loader asks for is released.
-  LIB_REF: fix/windows-minecraft-folder
+  # prometheus-minecraft, so a loader fix can be tested here before it's released.
+  LOADER_REF: main
+  # The minecraft-lib the core ships (patches use the core's copy in game): the version the loader's pom asks for.
+  LIB_REF: v1.1.1
 
 jobs:
   build:
@@ -88,6 +90,15 @@ jobs:
           curl -fsSL --retry 5 --retry-all-errors "$DAWN_LOADER" -o deps/dawn-standalone.jar
           version="$(unzip -p deps/dawn-standalone.jar fabric.mod.json | jq -r .version)"
           echo "Dawn Loader $version" >> "$GITHUB_STEP_SUMMARY"
+      # Puts Dawn's libraries on the Forge and NeoForge games' class path, as Dawn's launcher does.
+      - name: Build the class path agent
+        run: |
+          mkdir -p agent-classes deps/dawn
+          javac --release 8 -Xlint:-options -d agent-classes .github/classpath-agent/ClasspathAgent.java
+          echo 'Premain-Class: ClasspathAgent' > agent-classes/manifest.txt
+          jar --create --file deps/dawn/classpath-agent.jar --manifest agent-classes/manifest.txt -C agent-classes ClasspathAgent.class
+      - name: Find every version Dawn ships
+        run: python3 -I .github/scripts/dawn_targets.py plan
       - uses: actions/upload-artifact@v7
         with:
           name: prometheus-loader
@@ -153,6 +164,18 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-loader
+      # Dawn's client for the Forge and NeoForge games, this OS's files only. Its browser (CEF) alone is hundreds of MB,
+      # so the store is cached, by the manifests it comes from.
+      - uses: actions/cache@v4
+        with:
+          path: deps/dawn/store
+          key: dawn-store-${{ runner.os }}-${{ hashFiles('deps/dawn/*/manifest.json') }}
+          restore-keys: dawn-store-${{ runner.os }}-
+      - name: Fetch Dawn for the Forge and NeoForge games
+        shell: bash
+        run: |
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" -I .github/scripts/dawn_targets.py fetch
       - name: Point the profile at the jars
         shell: bash
         run: .github/scripts/verity_profile.sh
@@ -182,6 +205,18 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-loader
+      # Dawn's client for the Forge and NeoForge games, this OS's files only. Its browser (CEF) alone is hundreds of MB,
+      # so the store is cached, by the manifests it comes from.
+      - uses: actions/cache@v4
+        with:
+          path: deps/dawn/store
+          key: dawn-store-${{ runner.os }}-${{ hashFiles('deps/dawn/*/manifest.json') }}
+          restore-keys: dawn-store-${{ runner.os }}-
+      - name: Fetch Dawn for the Forge and NeoForge games
+        shell: bash
+        run: |
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" -I .github/scripts/dawn_targets.py fetch
       - name: Point the profile at the jars
         shell: bash
         run: .github/scripts/verity_profile.sh
