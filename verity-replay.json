@@ -24,6 +24,15 @@
       "modrinth": "fabric-api"
     }
   ],
+  "files": [
+    {
+      "from": "deps/dawn/seed",
+      "to": ".",
+      "loaders": [
+        "fabric"
+      ]
+    }
+  ],
   "jvm": {
     "memoryMb": 3072,
     "args": [

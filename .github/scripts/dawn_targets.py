@@ -9,12 +9,25 @@
                                    deps/dawn/store/ (by SHA-1, so targets share them and a cache can keep them), puts
                                    its mod jars in deps/dawn/<target>/mods/ and lists the rest in
                                    deps/dawn/<target>/classpath.txt for ClasspathAgent.
+  dawn_targets.py seed             Fills deps/dawn/seed/, for this OS, with what Dawn Loader downloads into the game
+                                   folder at every start and every Fabric version shares. verity.json copies it into
+                                   each game, where the loader finds the files by SHA-1 and skips them. A cache keeps
+                                   the folder between runs.
 
 Dawn has no public list of its versions, but each one's manifest is public
 (api.dawn.gg/v2/deployments/game/stable/<minecraft>-<loader>/manifest.json, as Dawn Loader asks for it), and a version
 Dawn doesn't ship answers 412. So plan asks for every Minecraft release from 1.8.9 on, for Forge, Fabric and NeoForge.
 
-Fabric targets get Dawn Loader standalone (verity.json), which downloads Dawn's client itself. On Forge and NeoForge,
+Fabric targets get Dawn Loader standalone (verity.json), which downloads Dawn's client itself: about 1,700 files
+(net.digitalingot.loader.inject.AssetHandler), most of them small assets, at about 50 s a game. seed downloads them
+once per run instead, laid out as the loader keeps them in the game folder:
+  - dawn/assets/<name>: every file in Dawn's assets index;
+  - libraries/java/<name>: the client's libraries (the manifest's "feather" ones on the class path), several of them
+    from Maven Central, which answers 429 to a run that asks for each in every game;
+  - libraries/native/<name>: its native jars, which the loader extracts itself;
+  - dawn-loader/libs/<name>: Dawn Loader's own jars (its chain loader index).
+The client jar (dawn-loader/mod/<minecraft>/, about 20 MB) differs by version, while the seed goes into every game, so
+each game still downloads its own, from Dawn's CDN. On Forge and NeoForge,
 Dawn's launcher installs the client, and fetch does what it does, for this OS (the libraries' "rules"):
   - its mods (Forge) and its client (NeoForge: a library with neoforge.mods.toml, which the launcher's own mod
     locator loads from the profile's mods folder) go in the mods folder;
@@ -36,10 +49,15 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 
 MOJANG = "https://piston-meta.mojang.com/mc/game/version_manifest_v2.json"
 DAWN = "https://api.dawn.gg/v2/deployments/game/stable/{}/manifest.json"
+# What Dawn Loader standalone reads at every start besides the manifest (ChainEntrypoint, AssetHandler).
+CHAIN_INDEX = "https://cdn.dawn.gg/files/standalone/chainloader/index.json"
+ASSETS_INDEX = "https://assets.dawn.gg/assets/assets_index.json"
+ASSETS = "https://assets.dawn.gg/assets/"
 OLDEST = "1.8.9"
 LOADERS = ("forge", "fabric", "neoforge")
 # Libraries Verity installs itself, with vanilla and the loader.
@@ -52,6 +70,9 @@ MIXIN_TWEAKER = "org.spongepowered.asm.launch.MixinTweaker"
 MIXIN_JAR = "dawn-launch-mixins.jar"
 LWJGL_AGENT = "META-INF/dawn/lwjgl-agent.jar"
 DEPS = os.path.join("deps", "dawn")
+# The Fabric manifests and Dawn Loader's indexes, saved by plan for seed (and the seed cache's key).
+FABRIC = os.path.join(DEPS, "fabric")
+SEED = os.path.join(DEPS, "seed")
 AGENT = "deps/dawn/classpath-agent.jar"
 USER_AGENT = "prometheus-dawn-ci"
 
@@ -116,7 +137,9 @@ def plan(profile_path):
                 continue
             shipped.append(target)
             entry = {"minecraft": minecraft, "loader": loader}
-            if loader != "fabric":
+            if loader == "fabric":
+                write_json(os.path.join(FABRIC, target + ".json"), json.loads(body))
+            else:
                 manifest = json.loads(body)
                 write_json(os.path.join(DEPS, target, "manifest.json"), manifest)
                 os.makedirs(os.path.join(DEPS, target, "mods"), exist_ok=True)
@@ -128,6 +151,8 @@ def plan(profile_path):
             targets.append(entry)
     if not shipped:
         raise SystemExit("Dawn answered no manifest: its API changed?")
+    for url in (CHAIN_INDEX, ASSETS_INDEX):
+        write_json(os.path.join(FABRIC, url.split("/")[-1]), json.loads(get(url)))
 
     profile["targets"] = targets
     # Ours replace any from an earlier run, the rest (stage 0, Dawn Loader standalone, Fabric API) stay.
@@ -279,12 +304,92 @@ def fetch():
                                            ", ".join("%d %s" % (n, k) for k, n in sorted(kinds.items()))))
 
 
+def loader_allows(rules, kind):
+    """Dawn Loader's LibraryRules.allows: none means yes, else the last rule that matches; a rule with features never
+    matches, and one for x86 not on a 64-bit machine."""
+    if not rules:
+        return True
+    allow = False
+    for rule in rules:
+        if not rule or rule.get("features"):
+            continue
+        os_rule = rule.get("os") or {}
+        if os_rule.get("name") is not None and os_rule["name"] != kind:
+            continue
+        if os_rule.get("arch") == "x86" and "64" in platform.machine():
+            continue
+        allow = rule.get("action") == "allow"
+    return allow
+
+
+def seeded(relative, url, sha1):
+    """Downloads url to deps/dawn/seed/<relative>, checked against sha1, unless the file there already has it."""
+    path = os.path.join(SEED, *relative.split("/"))
+    if os.path.isfile(path):
+        with open(path, "rb") as f:
+            if hashlib.sha1(f.read()).hexdigest() == sha1:
+                return False
+    body = get(url)
+    if body is None:
+        raise SystemExit("%s: not found at %s" % (relative, url))
+    actual = hashlib.sha1(body).hexdigest()
+    if actual != sha1:
+        raise SystemExit("%s: SHA-1 %s, the index says %s" % (relative, actual, sha1))
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path + ".part", "wb") as f:
+        f.write(body)
+    os.replace(path + ".part", path)
+    return True
+
+
+def seed():
+    with open(os.path.join(FABRIC, "index.json"), encoding="utf-8") as f:
+        chain = json.load(f)
+    with open(os.path.join(FABRIC, "assets_index.json"), encoding="utf-8") as f:
+        assets = json.load(f)
+    # Dawn Loader's platform names are this_os's: windows, linux, osx, with -arm on ARM; rules use the first part
+    os_name = this_os()
+    kind = os_name.split("-")[0]
+    files = {}
+    for library in chain.get("libraries", []) + chain.get("fabricLoader", []):
+        files["dawn-loader/libs/" + library["name"]] = (library["url"], library["sha1"])
+    for asset in assets:
+        files["dawn/assets/" + asset["name"]] = (ASSETS + asset["name"], asset["hash"])
+    manifests = sorted(m for m in os.listdir(FABRIC) if m.endswith("-fabric.json"))
+    for name in manifests:
+        with open(os.path.join(FABRIC, name), encoding="utf-8") as f:
+            manifest = json.load(f)
+        for library in manifest.get("libraries", []):
+            # the client jar (classpath false) is per version: each game downloads its own
+            if library.get("feather") and library.get("classpath", True) and loader_allows(library.get("rules"), kind):
+                files["libraries/java/" + library["name"]] = (library["url"], library["sha1"])
+        for native in manifest.get("native_libraries", []):
+            entry = (native.get("natives") or {}).get(os_name)
+            if entry and entry.get("feather"):
+                files["libraries/native/" + entry["name"]] = (entry["url"], entry["sha1"])
+    # The loader takes any file in libraries/java with the right name, so drop what no index lists any more: a file a
+    # newer index lists with another SHA-1 is downloaded again below.
+    wanted = {os.path.normpath(os.path.join(SEED, *relative.split("/"))) for relative in files}
+    for folder, _, names in os.walk(SEED):
+        for name in names:
+            path = os.path.normpath(os.path.join(folder, name))
+            if path not in wanted:
+                os.remove(path)
+    with ThreadPoolExecutor(8) as pool:
+        downloaded = sum(pool.map(lambda item: seeded(item[0], *item[1]), sorted(files.items())))
+    size = sum(os.path.getsize(os.path.join(folder, name)) for folder, _, names in os.walk(SEED) for name in names)
+    print("Dawn Loader seed for %d Fabric version(s) on %s: %d file(s), %.0f MB, %d downloaded" % (
+        len(manifests), os_name, len(files), size / 1e6, downloaded))
+
+
 def main():
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "plan":
         plan(sys.argv[2] if len(sys.argv) > 2 else "verity.json")
     elif command == "fetch":
         fetch()
+    elif command == "seed":
+        seed()
     else:
         raise SystemExit(__doc__)
 
