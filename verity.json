@@ -41,7 +41,10 @@
     },
     {
       "from": "deps/dawn/seed",
-      "to": "."
+      "to": ".",
+      "loaders": [
+        "fabric"
+      ]
     }
   ],
   "jvm": {
