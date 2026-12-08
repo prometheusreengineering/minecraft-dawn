@@ -38,6 +38,10 @@
     {
       "from": ".github/verity/fml.toml",
       "to": "config/fml.toml"
+    },
+    {
+      "from": "deps/dawn/seed",
+      "to": "."
     }
   ],
   "jvm": {

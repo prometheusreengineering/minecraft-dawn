@@ -217,6 +217,18 @@ jobs:
         run: |
           py=python3; [ "$RUNNER_OS" = Windows ] && py=python
           "$py" -I .github/scripts/dawn_targets.py fetch
+      # What Dawn Loader downloads at every start and every Fabric version shares (dawn_targets.py seed): about 1,700
+      # files, which each game would otherwise download again. By the manifests and indexes it comes from.
+      - uses: actions/cache@v4
+        with:
+          path: deps/dawn/seed
+          key: dawn-seed-${{ runner.os }}-${{ hashFiles('deps/dawn/fabric/*.json') }}
+          restore-keys: dawn-seed-${{ runner.os }}-
+      - name: Fetch what Dawn Loader downloads
+        shell: bash
+        run: |
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" -I .github/scripts/dawn_targets.py seed
       - name: Point the profile at the jars
         shell: bash
         run: .github/scripts/verity_profile.sh
@@ -249,6 +261,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
+      # What Dawn Loader downloads at every start and every Fabric version shares (dawn_targets.py seed): about 1,700
+      # files, which each game would otherwise download again. By the manifests and indexes it comes from.
+      - uses: actions/cache@v4
+        with:
+          path: deps/dawn/seed
+          key: dawn-seed-${{ runner.os }}-${{ hashFiles('deps/dawn/fabric/*.json') }}
+          restore-keys: dawn-seed-${{ runner.os }}-
+      - name: Fetch what Dawn Loader downloads
+        shell: bash
+        run: |
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" -I .github/scripts/dawn_targets.py seed
       - name: Start the recorded Dawn backend
         run: |
           # Dawn's websocket only connects to port 443.

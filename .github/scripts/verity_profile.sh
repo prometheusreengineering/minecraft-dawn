@@ -22,6 +22,8 @@ if [ "$profile" = verity.json ] && [ -f deps/dawn/verity.json ]; then
   # artifacts drop empty folders, and dawn_targets.py fetch fills them only where the games run
   for manifest in deps/dawn/*/manifest.json; do mkdir -p "$(dirname "$manifest")/mods"; done
 fi
+# Dawn Loader's files, which the profiles copy into each game: dawn_targets.py seed fills it where the games run.
+mkdir -p deps/dawn/seed
 
 # Dawn needs Java 17, but Minecraft 1.17 asks for Java 16 (the only version that does): Verity runs Java 16 games with
 # the runner's Java 17 instead.
