@@ -4,9 +4,20 @@ name: Build
 # first .jar of this repo's latest release, so the release must have exactly the shaded jar.
 
 on:
-  pull_request:
   push:
     branches: [master]
+    # The same list in minecraft-lunar, minecraft-essential and minecraft-dawn.
+    paths-ignore: &unaffected
+      # Nothing the build or the game run reads: docs, and local development setup (IntelliJ, Nix, direnv).
+      - "**.md"
+      - LICENSE
+      - .idea/**
+      - .run/**
+      - flake.nix
+      - flake.lock
+      - .envrc
+  pull_request:
+    paths-ignore: *unaffected
   release:
     types: [published]
 
@@ -18,8 +29,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # A merge to master usually holds exactly the code its pull request's run just tested: then this run skips. Releases
+  # always build, since they upload the jar. The same job is in minecraft-lunar and minecraft-essential.
+  duplicates:
+    name: Skip a tested merge
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      skip: ${{ steps.check.outputs.should_skip }}
+    steps:
+      - id: check
+        uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
+        with:
+          skip_after_successful_duplicate: "true"
+          concurrent_skipping: never
+          do_not_skip: '["pull_request", "workflow_dispatch", "schedule", "release"]'
+
   build:
     name: Build
+    needs: duplicates
+    if: ${{ needs.duplicates.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write # the release upload
