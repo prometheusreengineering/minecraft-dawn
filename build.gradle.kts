@@ -1,5 +1,6 @@
 plugins {
     java
+    jacoco
     id("com.gradleup.shadow") version "9.6.1"
 }
 
@@ -29,6 +30,41 @@ dependencies {
     // the game's, or the loader core's
     compileOnly("ing.prometheusreengineer.minecraft:minecraft-lib:${property("minecraft_lib_version")}")
     compileOnly("org.jetbrains:annotations:26.0.2")
+
+    testImplementation(platform("org.junit:junit-bom:5.10.3"))
+    testImplementation("org.junit.jupiter:junit-jupiter")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation("ing.prometheusreengineer.minecraft:minecraft-lib:${property("minecraft_lib_version")}")
+    testImplementation("org.jetbrains:annotations:26.0.2")
+    // jsonproxy logs through the game's log4j
+    testRuntimeOnly("org.apache.logging.log4j:log4j-core:2.24.3")
+}
+
+// Unit tests run on every build. Nothing a test does may reach the real Prometheus folder, or the project: the patch
+// also reads paths relative to the working directory (Dawn Loader's dawn-loader/mod, the old prometheus/dawn).
+tasks.test {
+    useJUnitPlatform()
+    environment("PROMETHEUS_FOLDER", layout.buildDirectory.dir("test-prometheus").get().asFile.absolutePath)
+    val work = layout.buildDirectory.dir("test-work").get().asFile
+    workingDir = work
+    doFirst {
+        work.deleteRecursively()
+        work.mkdirs()
+    }
+    finalizedBy(tasks.jacocoTestReport)
+}
+
+// Unit test coverage: build/jacoco/test.exec, reported to build/reports/jacoco/test (html, jacocoTestReport.xml). CI
+// adds the Windows run and the games (.github/scripts/coverage_report.py).
+jacoco {
+    toolVersion = "0.8.14"
+}
+
+tasks.jacocoTestReport {
+    reports {
+        xml.required.set(true)
+        html.required.set(true)
+    }
 }
 
 java {

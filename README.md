@@ -2,6 +2,9 @@
 
 The Prometheus' patch for Dawn Client.
 
+[![Verity](https://img.shields.io/github/actions/workflow/status/prometheusreengineering/minecraft-dawn/verity.yml?branch=master&style=for-the-badge&label=Verity)](https://github.com/prometheusreengineering/minecraft-dawn/actions/workflows/verity.yml)
+[![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fminecraft-dawn%2Fbadges%2Fcoverage.json&style=for-the-badge)](https://github.com/prometheusreengineering/minecraft-dawn/actions/workflows/verity.yml)
+
 This is done entirely via rewritting HTTP requests
 
 (dxxxxy add your readme)
@@ -46,6 +49,20 @@ core and `patches.json` in `loader/` and Dawn Loader in `deps/`, then `.github/s
 `verity run verity.json` (don't commit the rewritten `verity.json`). That runs `verity.json`'s few Fabric versions;
 for all of them, first build `.github/classpath-agent` into `deps/dawn/classpath-agent.jar` and run
 `dawn_targets.py plan` and `fetch`, as the workflow does.
+
+`./gradlew build` also runs the unit tests (JUnit 5, `src/test/java`), with `PROMETHEUS_FOLDER` and the working
+directory under `build/`, so they never touch a real Prometheus folder. The rules run over a session in order, as their
+state is static; `FeatherMapping` and `CosmeticPinner` run on a jar built at test time from classes shaped like Dawn's
+client (`patch/fixture`), end to end, through Dawn Loader's mod folder. Coverage goes to `build/reports/jacoco/test`.
+
+In CI the unit tests also run on Windows, and every game, the signed-in replay's included, runs with the JaCoCo agent:
+`verity_profile.sh` adds it when `jacoco/` exists, keeping the classes as each game ran them (the game's class loaders
+change their bytecode), and `verity/Coverage` writes its data before Verity stops the game. The `coverage` job merges
+everything by source line (`.github/scripts/coverage_report.py`, `game_coverage.py`). `pr-report.yml` (on
+`workflow_run`, so it only runs from `master`) posts the Tests, Games and Coverage check runs on the commit, with no
+pull request comments; a failing scheduled run keeps a "Daily Verity run failing" issue open, and `master` runs push
+the coverage badge to the orphan `badges` branch. Those scripts, `pr-report.yml` and the workflows' `on:` and
+`duplicates` block are shared with minecraft-lunar and minecraft-essential: change them in all three.
 
 ## License
 

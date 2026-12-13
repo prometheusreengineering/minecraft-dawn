@@ -52,6 +52,7 @@ public final class VerityChecks {
     public static void notStarted(String reason) {
         if (!Verity.isActive()) return;
         Verity.fail("dawn patch initialized", reason);
+        Coverage.dump(); // Verity stops the game once it's told
         Verity.finish();
     }
 
@@ -85,6 +86,7 @@ public final class VerityChecks {
         } catch (Throwable t) {
             Verity.fail("dawn checks", t);
         } finally {
+            Coverage.dump(); // Verity stops the game once it's told
             Verity.finish();
         }
     }
