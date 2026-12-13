@@ -10,15 +10,24 @@ name: Verity
 # login and check its anonymous requests. The replay job signs Dawn in to a recorded session of the test account
 # (minecraft-dawn-data's snapshot, played back on loopback) and checks the wardrobe. This workflow needs no account, no
 # token and no environment.
+#
+# Unit tests run in the build (Linux) and in their own job on Windows; every game, the replay's too, runs with the JaCoCo
+# agent. The coverage job merges them all into one report. Results reach the pull request through pr-report.yml, which
+# posts the Tests, Games and Coverage check runs from this run's artifacts: this workflow itself only reads.
 
 on:
   push:
     branches: [master]
+    # The same list in minecraft-lunar, minecraft-essential and minecraft-dawn.
     paths-ignore: &unaffected
-      # Nothing the build or the Verity run reads.
+      # Nothing the build or the game run reads: docs, and local development setup (IntelliJ, Nix, direnv).
       - "**.md"
       - LICENSE
       - .idea/**
+      - .run/**
+      - flake.nix
+      - flake.lock
+      - .envrc
   pull_request:
     paths-ignore: *unaffected
   # Dawn ships client updates with no change here (Dawn Loader downloads the newest at every start), so test daily too.
@@ -42,10 +51,33 @@ env:
   LOADER_REF: main
   # The minecraft-lib the core ships (patches use the core's copy in game): the version the loader's pom asks for.
   LIB_REF: v1.1.1
+  # The JaCoCo the build's unit tests use, for the games' agent and the coverage report.
+  JACOCO: "0.8.14"
 
 jobs:
+  # A merge to master usually holds exactly the code its pull request's run just tested: then this run skips, and
+  # every job after it with it. It runs whenever the code differs (master moved on since), and always on pull requests,
+  # schedules and manual runs. A new Dawn build in between is left to the daily run. The same job is in
+  # minecraft-lunar and minecraft-essential.
+  duplicates:
+    name: Skip a tested merge
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      skip: ${{ steps.check.outputs.should_skip }}
+    steps:
+      - id: check
+        uses: fkirc/skip-duplicate-actions@b974a9395958c231af965b70070979a577efa578 # v5.3.2
+        with:
+          skip_after_successful_duplicate: "true"
+          concurrent_skipping: never
+          do_not_skip: '["pull_request", "workflow_dispatch", "schedule", "release"]'
+
   build:
     name: Build
+    needs: duplicates
+    if: ${{ needs.duplicates.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -56,13 +88,41 @@ jobs:
           distribution: temurin
           java-version: "25"
       - uses: gradle/actions/setup-gradle@v6
+      # Runs the unit tests too, with coverage (build/jacoco/test.exec).
       - name: Build
         run: ./gradlew --no-daemon build
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-linux
+          path: |
+            build/test-results/test/*.xml
+            build/jacoco/test.exec
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v7
         with:
           name: prometheus-dawn
           path: build/libs/prometheus-dawn-*.jar
           if-no-files-found: error
+      # What the coverage job reports the unit tests against. The games ran the classes their agent dumped instead.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: classes
+          path: build/classes/java/main/
+          if-no-files-found: error
+          retention-days: 7
+      # The games' agent, and the CLI that makes the coverage report.
+      - name: Fetch JaCoCo
+        run: |
+          mkdir jacoco
+          curl -fsSL --retry 3 -o jacoco/jacocoagent.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.agent/$JACOCO/org.jacoco.agent-$JACOCO-runtime.jar"
+          curl -fsSL --retry 3 -o jacoco/jacococli.jar "https://repo.maven.apache.org/maven2/org/jacoco/org.jacoco.cli/$JACOCO/org.jacoco.cli-$JACOCO-nodeps.jar"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: jacoco
+          path: jacoco/
+          if-no-files-found: error
+          retention-days: 1
       - uses: actions/checkout@v7
         with:
           repository: prometheusreengineering/minecraft-lib
@@ -106,6 +166,35 @@ jobs:
             loader/
             deps/
           if-no-files-found: error
+
+  # The unit tests again on Windows, where most players run Dawn: paths and file handling differ.
+  windows-tests:
+    name: Unit tests (Windows)
+    needs: duplicates
+    if: ${{ needs.duplicates.outputs.skip != 'true' }}
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Test
+        run: ./gradlew --no-daemon test
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unit-windows
+          path: |
+            build/test-results/test/*.xml
+            build/jacoco/test.exec
+          if-no-files-found: warn
 
   # Verity's plan mode decides the runners: how many, the Linux/Windows split, which targets each gets, and the
   # cache groups. It learns run times from this workflow's last finished run.
@@ -229,14 +318,35 @@ jobs:
         run: |
           py=python3; [ "$RUNNER_OS" = Windows ] && py=python
           "$py" -I .github/scripts/dawn_targets.py seed
+      # With it, verity_profile.sh starts every game with the JaCoCo agent.
+      - uses: actions/download-artifact@v8
+        with:
+          name: jacoco
+          path: jacoco
       - name: Point the profile at the jars
         shell: bash
         run: .github/scripts/verity_profile.sh
       - name: Run Verity
+        id: verity
         uses: prometheusreengineering/verity@v1
         with:
           profile: verity.json
           job: ${{ toJSON(matrix) }}
+      # The checks as test cases, and the games' coverage with their classes. pr-report.yml reads the OS from the
+      # name's last part.
+      - name: Collect the results
+        if: always()
+        shell: bash
+        env:
+          REPORT: ${{ steps.verity.outputs.report-dir }}
+        run: .github/scripts/collect_games.sh "$REPORT" games
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: games-${{ strategy.job-index }}-${{ runner.os }}
+          path: games/
+          if-no-files-found: warn
+
 
   # Signed in, against a recording: dawn-replay serves the test account's session, sanitized, from
   # minecraft-dawn-data's snapshot branch on 127.0.0.1:443, and replay-agent sends the game's api.dawn.gg there. No
@@ -273,6 +383,10 @@ jobs:
         run: |
           py=python3; [ "$RUNNER_OS" = Windows ] && py=python
           "$py" -I .github/scripts/dawn_targets.py seed
+      - uses: actions/download-artifact@v8
+        with:
+          name: jacoco
+          path: jacoco
       - name: Start the recorded Dawn backend
         run: |
           # Dawn's websocket only connects to port 443.
@@ -280,10 +394,107 @@ jobs:
           .github/scripts/replay_start.sh
           .github/scripts/verity_profile.sh verity-replay.json
       - name: Run Verity
+        id: verity
         uses: prometheusreengineering/verity@v1
         with:
           profile: verity-replay.json
           report-dir: verity-replay-report
+      - name: Collect the results
+        if: always()
+        env:
+          REPORT: ${{ steps.verity.outputs.report-dir }}
+        run: .github/scripts/collect_games.sh "$REPORT" games
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: games-replay-${{ runner.os }}
+          path: games/
+          if-no-files-found: warn
       - name: Stop the replay
         if: always()
         run: .github/scripts/replay_stop.sh
+
+  # One report from every run: unit tests on Linux and Windows and all the games, merged by source line
+  # (coverage_report.py). Each run is reported against the classes it ran: the unit tests build/classes, each game the
+  # classes the agent dumped as it ran them (game_coverage.py): the game's class loaders change their bytecode, and so
+  # does relocating jsonproxy and verity-api into the shipped jar. The job summary and the coverage-summary artifact
+  # hold the totals, the per-file table and the pull request's changed lines left uncovered; coverage-report is the
+  # unit tests' HTML. Report only: it never fails.
+  coverage:
+    name: Coverage
+    needs: [build, windows-tests, verity, replay]
+    if: ${{ always() && needs.build.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "25"
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          pattern: "{classes,jacoco,unit-*,games-*}"
+      - name: Report
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          cli=artifacts/jacoco/jacococli.jar
+          mkdir -p reports coverage-summary coverage-report
+          runs=()
+          # name, file name, exec files...
+          report() {
+            local name="$1" file="$2"; shift 2
+            [ $# -gt 0 ] || { echo "::warning::No coverage data for $name"; return; }
+            java -jar "$cli" merge "$@" --destfile "reports/$file.exec" > /dev/null
+            java -jar "$cli" report "reports/$file.exec" --classfiles artifacts/classes --sourcefiles src/main/java \
+              --xml "reports/$file.xml" --html "coverage-report/$file" --name "$name" > /dev/null
+            runs+=(--run "$name=reports/$file.xml")
+          }
+          shopt -s nullglob
+          linux=(artifacts/unit-linux/jacoco/test.exec); windows=(artifacts/unit-windows/jacoco/test.exec)
+          games=(artifacts/games-*/)
+          report "Unit (Linux)" unit-linux "${linux[@]}"
+          report "Unit (Windows)" unit-windows "${windows[@]}"
+          if [ ${#games[@]} -gt 0 ]; then
+            while IFS= read -r xml; do
+              xml="${xml%$'\r'}"
+              runs+=(--run "Games (${#games[@]} jobs)=$xml")
+            done < <(python3 -I .github/scripts/game_coverage.py "$cli" src/main/java reports/games "${games[@]}")
+          fi
+          diff=()
+          if [ -n "$BASE" ]; then
+            git diff --unified=0 "$BASE...$HEAD" -- src/main/java > reports/changes.diff
+            diff=(--diff reports/changes.diff)
+          fi
+          python3 -I .github/scripts/coverage_report.py "${runs[@]}" --sources src/main/java "${diff[@]}" \
+            --json coverage-summary/coverage.json --markdown coverage-summary/coverage.md \
+            --annotations coverage-summary/annotations.json --badge coverage-summary/badge.json
+          cat coverage-summary/coverage.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-summary
+          path: coverage-summary/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coverage-report
+          path: coverage-report/
+          if-no-files-found: error
+
+  # What pr-report.yml needs to publish the Tests check for this run: the event that started it.
+  event:
+    name: Event file
+    needs: duplicates
+    if: ${{ needs.duplicates.outputs.skip != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Event File
+          path: ${{ github.event_path }}
+          retention-days: 7
