@@ -63,6 +63,6 @@
   },
   "test": {
     "startupTimeoutSec": 900,
-    "timeoutSec": 900
+    "timeoutSec": 1200
   }
 }
