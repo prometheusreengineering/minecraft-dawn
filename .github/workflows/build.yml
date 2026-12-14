@@ -6,7 +6,8 @@ name: Build
 on:
   push:
     branches: [master]
-    # The same list in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft and minecraft-lib.
+    # The same list in minecraft-lunar, minecraft-essential, minecraft-dawn, prometheus-minecraft, minecraft-lib and
+    # jsonproxy.
     paths-ignore: &unaffected
       # Nothing the build or the game run reads: docs, git and GitHub settings, and local development setup (IntelliJ,
       # Nix, direnv). Not .gitattributes, which changes the checkout's line endings.
@@ -34,7 +35,7 @@ concurrency:
 jobs:
   # A merge to master usually holds exactly the code its pull request's run just tested: then this run skips. Releases
   # always build, since they upload the jar. The same job is in minecraft-lunar,
-  # minecraft-essential, prometheus-minecraft and minecraft-lib.
+  # minecraft-essential, prometheus-minecraft, minecraft-lib and jsonproxy.
   duplicates:
     name: Skip a tested merge
     runs-on: ubuntu-latest
