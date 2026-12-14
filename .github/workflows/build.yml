@@ -1,7 +1,6 @@
 name: Build
 
-# Builds the patch jar on pull requests, and attaches it to each published release: the Prometheus loader takes the
-# first .jar of this repo's latest release, so the release must have exactly the shaded jar.
+# Builds the patch jar on pushes and pull requests, as the artifact prometheus-dawn. Releases are release.yml's.
 
 on:
   push:
@@ -22,8 +21,6 @@ on:
       - .envrc
   pull_request:
     paths-ignore: *unaffected
-  release:
-    types: [published]
 
 permissions:
   contents: read
@@ -33,8 +30,8 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # A merge to master usually holds exactly the code its pull request's run just tested: then this run skips. Releases
-  # always build, since they upload the jar. The same job is in minecraft-lunar,
+  # A merge to master usually holds exactly the code its pull request's run just tested: then this run skips. The same
+  # job is in minecraft-lunar,
   # minecraft-essential, prometheus-minecraft, minecraft-lib and jsonproxy.
   duplicates:
     name: Skip a tested merge
@@ -56,8 +53,6 @@ jobs:
     needs: duplicates
     if: ${{ needs.duplicates.outputs.skip != 'true' }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # the release upload
     steps:
       - uses: actions/checkout@v7
         with:
@@ -74,11 +69,3 @@ jobs:
           name: prometheus-dawn
           path: target/prometheus-*-dawn.jar
           if-no-files-found: error
-      - name: Attach to the release
-        if: github.event_name == 'release'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: |
-          jar="$(ls target/prometheus-*-dawn.jar)"
-          gh release upload "$TAG" "$jar" --repo "$GITHUB_REPOSITORY" --clobber
