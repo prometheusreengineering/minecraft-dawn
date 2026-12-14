@@ -7,8 +7,8 @@ name: Verity
 # ones get Dawn's client from the manifest, as Dawn's launcher installs it (dawn_targets.py fetch, ClasspathAgent).
 #
 # The games use Verity's offline account, so no client signs in to Microsoft. The verity jobs run Dawn without a Dawn
-# login and check its anonymous requests. The replay job signs Dawn in to a recorded session of the test account
-# (minecraft-dawn-data's snapshot, played back on loopback) and checks the wardrobe. This workflow needs no account, no
+# login and check its anonymous requests. The replay jobs run the same games signed in to a recorded session of the
+# test account (minecraft-dawn-data's snapshot, played back on loopback) and check the wardrobe. This workflow needs no account, no
 # token and no environment.
 #
 # Unit tests run in the build (Linux) and in their own job on Windows; every game, the replay's too, runs with the JaCoCo
@@ -376,14 +376,20 @@ jobs:
           if-no-files-found: warn
 
 
-  # Signed in, against a recording: dawn-replay serves the test account's session, sanitized, from
-  # minecraft-dawn-data's snapshot branch on 127.0.0.1:443, and replay-agent sends the game's api.dawn.gg there. No
-  # secret is involved: the recording holds no token, and Dawn gets the replay's own test token.
+  # Signed in, against a recording, on the same shards as the verity jobs (every version, both OSes): each runs its own
+  # dawn-replay, serving the test account's session, sanitized, from minecraft-dawn-data's snapshot branch on
+  # 127.0.0.1:443, and replay-agent sends the game's api.dawn.gg there. Dawn Loader's manifest for each version comes
+  # from the build job's deps/dawn. No secret is involved: the recording holds no token, and Dawn gets the replay's own
+  # test token.
   replay:
-    name: Replay (signed in)
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+    name: Replay ${{ matrix.name }}
+    needs: [plan, prepare]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.shards) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v7
         with:
@@ -395,12 +401,21 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-loader
+      # dawn-replay is Java 21.
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
-      # What Dawn Loader downloads at every start and every Fabric version shares (dawn_targets.py seed): about 1,700
-      # files, which each game would otherwise download again. By the manifests and indexes it comes from.
+      - uses: actions/cache@v4
+        with:
+          path: deps/dawn/store
+          key: dawn-store-${{ runner.os }}-${{ hashFiles('deps/dawn/*/manifest.json') }}
+          restore-keys: dawn-store-${{ runner.os }}-
+      - name: Fetch Dawn for the Forge and NeoForge games
+        shell: bash
+        run: |
+          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
+          "$py" -I .github/scripts/dawn_targets.py fetch
       - uses: actions/cache@v4
         with:
           path: deps/dawn/seed
@@ -416,30 +431,34 @@ jobs:
           name: jacoco
           path: jacoco
       - name: Start the recorded Dawn backend
+        shell: bash
         run: |
           # Dawn's websocket only connects to port 443.
-          sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443
+          if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443; fi
+          .github/scripts/verity_profile.sh
           .github/scripts/replay_start.sh
-          .github/scripts/verity_profile.sh verity-replay.json
       - name: Run Verity
         id: verity
         uses: prometheusreengineering/verity@v1
         with:
           profile: verity-replay.json
+          job: ${{ toJSON(matrix) }}
           report-dir: verity-replay-report
       - name: Collect the results
         if: always()
+        shell: bash
         env:
           REPORT: ${{ steps.verity.outputs.report-dir }}
-        run: .github/scripts/collect_games.sh "$REPORT" games
+        run: .github/scripts/collect_games.sh "$REPORT" games "signed in"
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: games-replay-${{ runner.os }}
+          name: games-replay-${{ strategy.job-index }}-${{ runner.os }}
           path: games/
           if-no-files-found: warn
       - name: Stop the replay
         if: always()
+        shell: bash
         run: .github/scripts/replay_stop.sh
 
   # One report from every run: unit tests on Linux and Windows and all the games, merged by source line

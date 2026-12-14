@@ -1,12 +1,15 @@
 #!/usr/bin/env bash
-# Starts the recorded Dawn backend for verity-replay.json and points the profile at it. Run from the repository root.
+# Starts the recorded Dawn backend and writes verity-replay.json: verity.json's games, signed in to it. Run from the
+# repository root, after .github/scripts/verity_profile.sh, so verity.json has the loader's paths and, in CI, every
+# version Dawn ships.
 #
 # It downloads minecraft-dawn-data's snapshot (the test account's session, sanitized, with dawn-replay and
-# replay-agent) into replay/, unless replay/ already holds it, starts dawn-replay serve on 127.0.0.1:443 in the
-# background, and writes into verity-replay.json the replay's CA, the Dawn user it signs in as, its test token
-# (DAWN_ACCESS_TOKEN), and the targets the snapshot was recorded on (its manifest.json): Dawn Loader asks api.dawn.gg
-# for a manifest per Minecraft version before it loads Dawn, and the recording only has its own target's. Then run .github/scripts/verity_profile.sh verity-replay.json for the loader's paths. Don't
-# commit the rewritten profile.
+# replay-agent) into replay/, unless replay/ already holds it, and starts dawn-replay serve on 127.0.0.1:443 in the
+# background. Dawn Loader asks api.dawn.gg for its version's manifest before it loads Dawn, and the recording only has
+# the one it was recorded on, so serve answers the others from the ones dawn_targets.py plan downloaded.
+# The profile gets replay-agent, first so it redirects api.dawn.gg before anything looks it up, the replay's CA, the
+# Dawn user it signs in as (which makes verity/VerityChecks run the signed-in checks), and its test token
+# (DAWN_ACCESS_TOKEN). Don't commit it.
 #
 # Requests the recording couldn't answer are listed in replay/unanswered.txt; .github/scripts/replay_stop.sh stops it.
 set -euo pipefail
@@ -37,9 +40,27 @@ if [ "$(uname -s)" = Linux ] && [ "$(id -u)" != 0 ]; then
   fi
 fi
 
+# Dawn's manifest for every version dawn_targets.py plan found: deps/dawn/<target>/manifest.json for Forge and NeoForge,
+# deps/dawn/fabric/<target>.json for Fabric. serve reads them as replay/manifests/<target>/manifest.json.
+rm -rf replay/manifests
+for manifest in deps/dawn/*/manifest.json deps/dawn/fabric/*-fabric.json; do
+  [ -f "$manifest" ] || continue
+  case "$manifest" in
+    */manifest.json) target="$(basename "$(dirname "$manifest")")" ;;
+    *) target="$(basename "$manifest" .json)" ;;
+  esac
+  mkdir -p "replay/manifests/$target"
+  cp "$manifest" "replay/manifests/$target/manifest.json"
+done
+manifests=()
+if [ -d replay/manifests ]; then
+  manifests=(--manifests replay/manifests)
+  echo "Serving Dawn's manifest for $(ls replay/manifests | wc -l) versions"
+fi
+
 rm -rf replay/ca replay/token.txt
 nohup java -jar replay/dawn-replay.jar serve --recording replay/published.jsonl --ca replay/ca/ca.pem \
-  --token replay/token.txt --unanswered replay/unanswered.txt > replay/serve.log 2>&1 &
+  --token replay/token.txt --unanswered replay/unanswered.txt "${manifests[@]}" > replay/serve.log 2>&1 &
 echo $! > replay/serve.pid
 
 # ca.pem appears once the replay listens.
@@ -51,16 +72,21 @@ done
 [ -f replay/ca/ca.pem ] || { cat replay/serve.log >&2; echo "dawn-replay didn't start" >&2; exit 1; }
 
 # a path Java on Windows reads too (D:/a/..., not /d/a/...)
-ca="$(cygpath -m "$PWD/replay/ca/ca.pem" 2>/dev/null || echo "$PWD/replay/ca/ca.pem")"
+root="$(cygpath -m "$PWD" 2>/dev/null || pwd)"
 token="$(tr -d '\r\n' < replay/token.txt)"
 user="$(jq -r 'select(.type == "http" and (.path | startswith("/v2/profile/me"))) | .body.profile.userId.value' \
   replay/published.jsonl | head -1)"
 [ -n "$user" ] && [ "$user" != null ] || { echo "the recording has no profile" >&2; exit 1; }
 
-jq --arg ca "$ca" --arg user "$user" --arg token "$token" --argjson targets "$(jq -c .targets replay/manifest.json)" \
-   '.jvm.args += ["-Dprometheus.replay.ca=" + $ca, "-Dprometheus.verity.dawnUser=" + $user]
-    | .game.env.DAWN_ACCESS_TOKEN = $token
-    | .targets = $targets' "$profile" > replay/profile.json
-mv replay/profile.json "$profile"
-echo "dawn-replay serves api.dawn.gg on 127.0.0.1:443 as user $user," \
-  "for $(jq -r '[.targets[] | .minecraft + "-" + .loader] | join(", ")' "$profile")"
+jq --arg root "$root" --arg user "$user" --arg token "$token" '
+    .name += "-replay"
+    | .description = "verity.json games, signed in to a recording of the test account (.github/scripts/replay_start.sh)"
+    | .mods = [{"path": "replay/replay-agent.jar", "agent": true}] + .mods
+    | .jvm.args += [
+        "-Dprometheus.replay.hosts=api.dawn.gg",
+        "-Dprometheus.replay.address=127.0.0.1",
+        "-Dprometheus.replay.ca=" + $root + "/replay/ca/ca.pem",
+        "-Dprometheus.verity.dawnUser=" + $user
+      ]
+    | .game.env.DAWN_ACCESS_TOKEN = $token' verity.json > "$profile"
+echo "dawn-replay serves api.dawn.gg on 127.0.0.1:443 as user $user, for $(jq '.targets | length' "$profile") targets"
