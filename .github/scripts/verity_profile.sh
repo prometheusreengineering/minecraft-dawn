@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Points a profile's games (verity.json, or the one given) at this checkout's jars. Run from the repository root, with
-# build/libs (the patch) and loader/ (stage 0, the core and patches.json, from the build job) already downloaded.
+# target/ (the patch) and loader/ (stage 0, the core and patches.json, from the build job) already downloaded.
 #
 # The game only gets stage 0 and Dawn Loader (verity.json's mods); the core and the patch come from the paths below, as
 # -Dprometheus.core.path and -Dprometheus.patch.minecraft-dawn.path, and the core reads patches.json from the
@@ -15,7 +15,7 @@ profile="${1:-verity.json}"
 
 # a path Java on Windows reads too (D:/a/..., not /d/a/...)
 root="$(cygpath -m "$PWD" 2>/dev/null || pwd)"
-patch="$(ls build/libs/prometheus-dawn-*.jar | grep -v -- -plain.jar)"
+patch="$(ls target/prometheus-*-dawn.jar)"
 folder="$root/prometheus"
 
 mkdir -p prometheus/cache

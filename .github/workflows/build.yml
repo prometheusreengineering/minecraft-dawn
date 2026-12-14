@@ -66,13 +66,13 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      - uses: gradle/actions/setup-gradle@v6
+          cache: maven
       - name: Build
-        run: ./gradlew --no-daemon build
+        run: mvn -B verify
       - uses: actions/upload-artifact@v7
         with:
           name: prometheus-dawn
-          path: build/libs/prometheus-dawn-*.jar
+          path: target/prometheus-*-dawn.jar
           if-no-files-found: error
       - name: Attach to the release
         if: github.event_name == 'release'
@@ -80,5 +80,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.event.release.tag_name }}
         run: |
-          jar="$(ls build/libs/prometheus-dawn-*.jar | grep -v -- -plain.jar)"
+          jar="$(ls target/prometheus-*-dawn.jar)"
           gh release upload "$TAG" "$jar" --repo "$GITHUB_REPOSITORY" --clobber

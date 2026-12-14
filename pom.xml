@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <groupId>ing.prometheusreengineer.minecraft</groupId>
+    <artifactId>prometheus</artifactId>
+    <version>2.0.4-dawn</version>
+    <description>The Prometheus' patch for Dawn Client.</description>
+
+    <repositories>
+        <repository>
+            <id>prometheus</id>
+            <url>https://maven.prometheusreengineer.ing/</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!-- Bundled into the jar and renamed under ing.prometheusreengineer.minecraft.dawn.shadow (the shade plugin
+             below): the Prometheus loader adds the jar to the class path as it is, and loads no nested jars. -->
+        <dependency>
+            <groupId>ing.prometheusreengineer</groupId>
+            <artifactId>jsonproxy</artifactId>
+            <version>${jsonproxy.version}</version>
+        </dependency>
+        <!-- the in-game checks (verity/VerityChecks), a no-op outside Verity -->
+        <dependency>
+            <groupId>ing.prometheusreengineer.verity</groupId>
+            <artifactId>verity-api</artifactId>
+            <version>${verity-api.version}</version>
+        </dependency>
+
+        <!-- The loader core puts its own copy of the lib on the class path. -->
+        <dependency>
+            <groupId>ing.prometheusreengineer.minecraft</groupId>
+            <artifactId>minecraft-lib</artifactId>
+            <version>${minecraft-lib.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+            <version>26.0.2</version>
+            <scope>provided</scope>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>5.10.3</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- jsonproxy logs through the game's Log4j -->
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <version>2.24.3</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.4.2</version>
+                <configuration>
+                    <archive>
+                        <addMavenDescriptor>false</addMavenDescriptor>
+                        <!-- On NeoForge the loader adds the patch as a mod file: without a mod type, FML 11+ refuses
+                             it, and ModLauncher 9+'s GAME layer needs a module name. -->
+                        <manifestEntries>
+                            <FMLModType>GAMELIBRARY</FMLModType>
+                            <Automatic-Module-Name>prometheus.dawn</Automatic-Module-Name>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+            <!-- Nothing a test does may reach the real Prometheus folder, or the project: the patch also reads paths
+                 relative to the working directory (Dawn Loader's dawn-loader/mod, the old prometheus/dawn). So the
+                 tests run in target/test-work, emptied first. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>3.1.0</version>
+                <executions>
+                    <execution>
+                        <id>empty-test-work</id>
+                        <phase>process-test-classes</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <delete dir="${project.build.directory}/test-work" quiet="true"/>
+                                <mkdir dir="${project.build.directory}/test-work"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <version>3.5.2</version>
+                <configuration>
+                    <workingDirectory>${project.build.directory}/test-work</workingDirectory>
+                    <environmentVariables>
+                        <PROMETHEUS_FOLDER>${project.build.directory}/test-prometheus</PROMETHEUS_FOLDER>
+                    </environmentVariables>
+                </configuration>
+            </plugin>
+            <!-- Unit test coverage: target/jacoco.exec, reported to target/site/jacoco. prepare-agent sets argLine,
+                 which surefire picks up. CI adds the Windows run and the games (.github/scripts/coverage_report.py). -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>0.8.14</version>
+                <executions>
+                    <execution>
+                        <id>prepare-agent</id>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
+            <!-- The release asset (the loader takes the first .jar of the latest release): the patch with jsonproxy and
+                 verity-api inside, renamed, since Forge 1.17+ and NeoForge refuse two jars with the same package. It
+                 replaces the plain jar, which stays as original-*.jar. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.6.0</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <artifactSet>
+                                <includes>
+                                    <include>ing.prometheusreengineer:jsonproxy</include>
+                                    <include>ing.prometheusreengineer.verity:verity-api</include>
+                                </includes>
+                            </artifactSet>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/maven/**</exclude>
+                                        <exclude>**/module-info.class</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                            <relocations>
+                                <relocation>
+                                    <pattern>ing.prometheusreengineer.jsonproxy</pattern>
+                                    <shadedPattern>ing.prometheusreengineer.minecraft.dawn.shadow.jsonproxy</shadedPattern>
+                                </relocation>
+                                <relocation>
+                                    <pattern>ing.prometheusreengineer.verity.api</pattern>
+                                    <shadedPattern>ing.prometheusreengineer.minecraft.dawn.shadow.verity</shadedPattern>
+                                </relocation>
+                            </relocations>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+
+    <properties>
+        <!-- Java 8's API, not just its bytecode: Dawn's Forge 1.8.9 and 1.12.2 builds run on Java 8. -->
+        <maven.compiler.release>8</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <jsonproxy.version>2.0.1</jsonproxy.version>
+        <verity-api.version>1.0.2</verity-api.version>
+        <minecraft-lib.version>1.1.0</minecraft-lib.version>
+    </properties>
+</project>

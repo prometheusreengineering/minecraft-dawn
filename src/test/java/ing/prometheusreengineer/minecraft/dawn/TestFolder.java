@@ -9,7 +9,7 @@ import java.util.Comparator;
 import java.util.stream.Stream;
 
 /**
- * The patch's folder for tests: {@code dawn} in surefire's {@code PROMETHEUS_FOLDER} (build/test-prometheus), emptied
+ * The patch's folder for tests: {@code dawn} in surefire's {@code PROMETHEUS_FOLDER} (target/test-prometheus), emptied
  * once per test run. Tests that touch the rules call it before their classes load, since PutEquippedCosmetics reads
  * its file as it loads.
  */
@@ -21,7 +21,7 @@ public final class TestFolder {
     public static synchronized Path dawn() {
         if (folder != null) return folder;
         String root = System.getenv("PROMETHEUS_FOLDER");
-        if (root == null) throw new IllegalStateException("run the tests with Gradle: PROMETHEUS_FOLDER isn't set");
+        if (root == null) throw new IllegalStateException("run the tests with Maven: PROMETHEUS_FOLDER isn't set");
         Path dawn = Paths.get(root, "dawn").toAbsolutePath();
         try {
             delete(dawn);

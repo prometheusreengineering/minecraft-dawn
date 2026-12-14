@@ -19,7 +19,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-/** Gradle runs the tests in build/test-work, so Dawn Loader's relative dawn-loader/mod is made there. */
+/** Surefire runs the tests in target/test-work, so Dawn Loader's relative dawn-loader/mod is made there. */
 class CosmeticPinnerTest {
     private static final Path MOD_DIR = Paths.get("dawn-loader", "mod");
     private static final String FEATHER_MOD = "gg/dawn/feather/FeatherMod.class";

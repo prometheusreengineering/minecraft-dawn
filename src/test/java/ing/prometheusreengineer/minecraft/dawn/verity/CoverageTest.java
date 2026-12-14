@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CoverageTest {
-    /** Gradle runs the tests with its jacoco plugin's agent, so this reaches it the way a game does. */
+    /** Surefire runs the tests with JaCoCo's agent (jacoco-maven-plugin), so this reaches it the way a game does. */
     @Test
     void writesTheAgentsDataWhenThereIsOne() {
         boolean agent;

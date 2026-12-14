@@ -1,8 +1,10 @@
 run/
+target/
+# left from the Gradle build
 build/
-libs
 .gradle/
 .kotlin/
+libs
 .junie/
 captures/
 .DS_Store

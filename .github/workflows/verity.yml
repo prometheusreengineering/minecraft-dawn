@@ -95,28 +95,28 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      - uses: gradle/actions/setup-gradle@v6
-      # Runs the unit tests too, with coverage (build/jacoco/test.exec).
+          cache: maven
+      # Runs the unit tests too, with coverage (target/jacoco.exec).
       - name: Build
-        run: ./gradlew --no-daemon build
+        run: mvn -B verify
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: unit-linux
           path: |
-            build/test-results/test/*.xml
-            build/jacoco/test.exec
+            target/surefire-reports/TEST-*.xml
+            target/jacoco.exec
           if-no-files-found: warn
       - uses: actions/upload-artifact@v7
         with:
           name: prometheus-dawn
-          path: build/libs/prometheus-dawn-*.jar
+          path: target/prometheus-*-dawn.jar
           if-no-files-found: error
       # What the coverage job reports the unit tests against. The games ran the classes their agent dumped instead.
       - uses: actions/upload-artifact@v7
         with:
           name: classes
-          path: build/classes/java/main/
+          path: target/classes/
           if-no-files-found: error
           retention-days: 7
       # The games' agent, and the CLI that makes the coverage report.
@@ -212,16 +212,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "25"
-      - uses: gradle/actions/setup-gradle@v6
+          cache: maven
       - name: Test
-        run: ./gradlew --no-daemon test
+        run: mvn -B test
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: unit-windows
           path: |
-            build/test-results/test/*.xml
-            build/jacoco/test.exec
+            target/surefire-reports/TEST-*.xml
+            target/jacoco.exec
           if-no-files-found: warn
 
   # Verity's plan mode decides the runners: how many, the Linux/Windows split, which targets each gets, and the
@@ -245,7 +245,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-dawn
-          path: build/libs
+          path: target
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-loader
@@ -277,7 +277,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-dawn
-          path: build/libs
+          path: target
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-loader
@@ -318,7 +318,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-dawn
-          path: build/libs
+          path: target
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-loader
@@ -391,7 +391,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-dawn
-          path: build/libs
+          path: target
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-loader
@@ -443,7 +443,7 @@ jobs:
         run: .github/scripts/replay_stop.sh
 
   # One report from every run: unit tests on Linux and Windows and all the games, merged by source line
-  # (coverage_report.py). Each run is reported against the classes it ran: the unit tests build/classes, each game the
+  # (coverage_report.py). Each run is reported against the classes it ran: the unit tests target/classes, each game the
   # classes the agent dumped as it ran them (game_coverage.py): the game's class loaders change their bytecode, and so
   # does relocating jsonproxy and verity-api into the shipped jar. The job summary and the coverage-summary artifact
   # hold the totals, the per-file table and the pull request's changed lines left uncovered; coverage-report is the
@@ -484,7 +484,7 @@ jobs:
             runs+=(--run "$name=reports/$file.xml")
           }
           shopt -s nullglob
-          linux=(artifacts/unit-linux/jacoco/test.exec); windows=(artifacts/unit-windows/jacoco/test.exec)
+          linux=(artifacts/unit-linux/jacoco.exec); windows=(artifacts/unit-windows/jacoco.exec)
           games=(artifacts/games-*/)
           report "Unit (Linux)" unit-linux "${linux[@]}"
           report "Unit (Windows)" unit-windows "${windows[@]}"
