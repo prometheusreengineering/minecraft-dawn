@@ -6,7 +6,7 @@
 # -Dprometheus.core.path and -Dprometheus.patch.minecraft-dawn.path, and the core reads patches.json from the
 # prometheus folder's cache, offline, so a run never asks GitHub for anything.
 #
-# With jacoco/jacocoagent.jar present (the verity and replay jobs download it), every game also runs with the JaCoCo
+# With jacoco/jacocoagent.jar present (the verity and live jobs download it), every game also runs with the JaCoCo
 # agent, measuring the patch's classes into coverage/game.exec; verity/Coverage writes it before Verity stops the game.
 # The game's class loaders change the patch's bytecode, so the agent keeps the classes as each game ran them in
 # coverage/classes: the data only matches those (.github/scripts/game_coverage.py).

@@ -6,12 +6,13 @@ name: Verity
 # its next run on, and one it drops stops being tested. Fabric versions get Dawn Loader standalone; Forge and NeoForge
 # ones get Dawn's client from the manifest, as Dawn's launcher installs it (dawn_targets.py fetch, ClasspathAgent).
 #
-# The games use Verity's offline account, so no client signs in to Microsoft. The verity jobs run Dawn without a Dawn
-# login and check its anonymous requests. The replay jobs run the same games signed in to a recorded session of the
-# test account (minecraft-dawn-data's snapshot, played back on loopback) and check the wardrobe. This workflow needs no account, no
-# token and no environment.
+# The games use Verity's offline account, so no client signs in to Microsoft. The verity jobs run every version signed
+# in to a recorded session of the test account (minecraft-dawn-data's snapshot, played back on loopback) and check the
+# wardrobe, as minecraft-essential's games replay Essential's. The live job runs one version without a Dawn login
+# against Dawn's real server, so a change to Dawn's API shows the same day. This workflow needs no account, no token
+# and no environment.
 #
-# Unit tests run in the build (Linux) and in their own job on Windows; every game, the replay's too, runs with the JaCoCo
+# Unit tests run in the build (Linux) and in their own job on Windows; every game runs with the JaCoCo
 # agent. The coverage job merges them all into one report. Results reach the pull request through pr-report.yml, which
 # posts the Tests, Games and Coverage check runs from this run's artifacts: this workflow itself only reads.
 
@@ -61,6 +62,8 @@ env:
   LOADER_REF: ${{ inputs.loader_ref }}
   # The JaCoCo the build's unit tests use, for the games' agent and the coverage report.
   JACOCO: "0.8.14"
+  # The live job's one game: the version minecraft-dawn-data records.
+  LIVE_TARGET: 1.21.11-fabric
 
 jobs:
   # A merge to master usually holds exactly the code its pull request's run just tested: then this run skips, and
@@ -301,6 +304,10 @@ jobs:
           profile: verity.json
           job: ${{ toJSON(matrix) }}
 
+  # Every version on both OSes, signed in to a recording: each job runs its own dawn-replay, serving the test account's
+  # session, sanitized, from minecraft-dawn-data's snapshot branch on 127.0.0.1:443, and replay-agent sends the game's
+  # api.dawn.gg there. Dawn Loader's manifest for each version comes from the build job's deps/dawn. No secret is
+  # involved: the recording holds no token, and Dawn gets the replay's own test token.
   verity:
     name: ${{ matrix.name }}
     needs: [plan, prepare]
@@ -322,6 +329,11 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-loader
+      # dawn-replay is Java 21.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
       # Dawn's client for the Forge and NeoForge games, this OS's files only. Its browser (CEF) alone is hundreds of MB,
       # so the store is cached, by the manifests it comes from.
       - uses: actions/cache@v4
@@ -351,14 +363,18 @@ jobs:
         with:
           name: jacoco
           path: jacoco
-      - name: Point the profile at the jars
+      - name: Start the recorded Dawn backend
         shell: bash
-        run: .github/scripts/verity_profile.sh
+        run: |
+          # Dawn's websocket only connects to port 443.
+          if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443; fi
+          .github/scripts/verity_profile.sh
+          .github/scripts/replay_start.sh
       - name: Run Verity
         id: verity
         uses: prometheusreengineering/verity@v1
         with:
-          profile: verity.json
+          profile: verity-replay.json
           job: ${{ toJSON(matrix) }}
       # The checks as test cases, and the games' coverage with their classes. pr-report.yml reads the OS from the
       # name's last part.
@@ -374,22 +390,19 @@ jobs:
           name: games-${{ strategy.job-index }}-${{ runner.os }}
           path: games/
           if-no-files-found: warn
+      - name: Stop the replay
+        if: always()
+        shell: bash
+        run: .github/scripts/replay_stop.sh
 
-
-  # Signed in, against a recording, on the same shards as the verity jobs (every version, both OSes): each runs its own
-  # dawn-replay, serving the test account's session, sanitized, from minecraft-dawn-data's snapshot branch on
-  # 127.0.0.1:443, and replay-agent sends the game's api.dawn.gg there. Dawn Loader's manifest for each version comes
-  # from the build job's deps/dawn. No secret is involved: the recording holds no token, and Dawn gets the replay's own
-  # test token.
-  replay:
-    name: Replay ${{ matrix.name }}
-    needs: [plan, prepare]
-    if: ${{ !cancelled() && needs.plan.result == 'success' }}
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.plan.outputs.shards) }}
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 90
+  # One game against Dawn's real server, anonymous (no Dawn login): the recording can't show a change to Dawn's API
+  # until minecraft-dawn-data records it again, this game shows it the same day. The version minecraft-dawn-data
+  # records, on Linux.
+  live:
+    name: Live
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
         with:
@@ -401,65 +414,37 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: prometheus-loader
-      # dawn-replay is Java 21.
-      - uses: actions/setup-java@v6
-        with:
-          distribution: temurin
-          java-version: "21"
-      - uses: actions/cache@v4
-        with:
-          path: deps/dawn/store
-          key: dawn-store-${{ runner.os }}-${{ hashFiles('deps/dawn/*/manifest.json') }}
-          restore-keys: dawn-store-${{ runner.os }}-
-      - name: Fetch Dawn for the Forge and NeoForge games
-        shell: bash
-        run: |
-          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
-          "$py" -I .github/scripts/dawn_targets.py fetch
       - uses: actions/cache@v4
         with:
           path: deps/dawn/seed
           key: dawn-seed-${{ runner.os }}-${{ hashFiles('deps/dawn/fabric/*.json') }}
           restore-keys: dawn-seed-${{ runner.os }}-
       - name: Fetch what Dawn Loader downloads
-        shell: bash
-        run: |
-          py=python3; [ "$RUNNER_OS" = Windows ] && py=python
-          "$py" -I .github/scripts/dawn_targets.py seed
+        run: python3 -I .github/scripts/dawn_targets.py seed
       - uses: actions/download-artifact@v8
         with:
           name: jacoco
           path: jacoco
-      - name: Start the recorded Dawn backend
-        shell: bash
-        run: |
-          # Dawn's websocket only connects to port 443.
-          if [ "$RUNNER_OS" = Linux ]; then sudo sysctl -q -w net.ipv4.ip_unprivileged_port_start=443; fi
-          .github/scripts/verity_profile.sh
-          .github/scripts/replay_start.sh
+      - name: Point the profile at the jars
+        run: .github/scripts/verity_profile.sh
       - name: Run Verity
         id: verity
         uses: prometheusreengineering/verity@v1
         with:
-          profile: verity-replay.json
-          job: ${{ toJSON(matrix) }}
-          report-dir: verity-replay-report
+          profile: verity.json
+          only: ${{ env.LIVE_TARGET }}
+      # Its own row in the Tests and Games checks, next to the signed-in game of the same version.
       - name: Collect the results
         if: always()
-        shell: bash
         env:
           REPORT: ${{ steps.verity.outputs.report-dir }}
-        run: .github/scripts/collect_games.sh "$REPORT" games "signed in"
+        run: .github/scripts/collect_games.sh "$REPORT" games live
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: games-replay-${{ strategy.job-index }}-${{ runner.os }}
+          name: games-live-${{ runner.os }}
           path: games/
           if-no-files-found: warn
-      - name: Stop the replay
-        if: always()
-        shell: bash
-        run: .github/scripts/replay_stop.sh
 
   # One report from every run: unit tests on Linux and Windows and all the games, merged by source line
   # (coverage_report.py). Each run is reported against the classes it ran: the unit tests target/classes, each game the
@@ -469,7 +454,7 @@ jobs:
   # unit tests' HTML. Report only: it never fails.
   coverage:
     name: Coverage
-    needs: [build, windows-tests, verity, replay]
+    needs: [build, windows-tests, verity, live]
     if: ${{ always() && needs.build.result == 'success' }}
     runs-on: ubuntu-latest
     steps:

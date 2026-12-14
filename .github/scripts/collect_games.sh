@@ -2,8 +2,8 @@
 # Gathers what a Verity job's games left for the coverage job and pr-report.yml into <out>: Verity's junit.xml from
 # <report dir> (one test suite per target), and the JaCoCo agent's game.exec and dumped classes from coverage/
 # (verity_profile.sh). Warns about what's missing; never fails, so the upload after it always runs. With a label, each
-# target's test suite is named "<target> <label>", so the replay's games ("signed in") get their own rows next to the
-# anonymous ones in the Tests and Games checks.
+# target's test suite is named "<target> <label>", so the live job's game ("live") gets its own row next to the
+# signed-in game of the same version in the Tests and Games checks.
 #   collect_games.sh <report dir> <out> [label]
 set -uo pipefail
 report="${1:-}"
