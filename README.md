@@ -61,7 +61,10 @@ change their bytecode), and `verity/Coverage` writes its data before Verity stop
 everything by source line (`.github/scripts/coverage_report.py`, `game_coverage.py`). `pr-report.yml` (on
 `workflow_run`, so it only runs from `master`) posts the Tests, Games and Coverage check runs on the commit, with no
 pull request comments; a failing scheduled run keeps a "Daily Verity run failing" issue open, and `master` runs push
-the coverage badge to the orphan `badges` branch. Those scripts, `pr-report.yml` and the workflows' `on:` and
+the coverage badge to the orphan `badges` branch. A new push to a pull request cancels its run in progress; a push to
+`master` whose code a successful run already tested, usually a merge, skips every job, while schedules and manual runs
+always run, so the badge refreshes with the scheduled run, not a merge. The JaCoCo jars are cached by version, since
+Maven Central sometimes answers CI's downloads with 404 or 429. Those scripts, `pr-report.yml` and the workflows' `on:` and
 `duplicates` block are shared with minecraft-lunar and minecraft-essential: change them in all three.
 
 ## License
