@@ -64,7 +64,8 @@ pull request comments; a failing scheduled run keeps a "Daily Verity run failing
 the coverage badge to the orphan `badges` branch. A new push to a pull request cancels its run in progress; a push to
 `master` whose code a successful run already tested, usually a merge, skips every job, while schedules and manual runs
 always run, so the badge refreshes with the scheduled run, not a merge. The JaCoCo jars are cached by version, since
-Maven Central sometimes answers CI's downloads with 404 or 429. Those scripts, `pr-report.yml` and the workflows' `on:` and
+Maven Central sometimes answers CI's downloads with 404 or 429. The games start with the Prometheus loader's latest release, as players do; a manual
+run's `loader_ref` input builds it from a prometheus-minecraft branch instead. Those scripts, `pr-report.yml` and the workflows' `on:` and
 `duplicates` block are shared with minecraft-lunar and minecraft-essential: change them in all three.
 
 ## License
