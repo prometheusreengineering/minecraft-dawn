@@ -46,7 +46,7 @@ change added that nothing ran.
    standalone.
 2. Add this JVM argument to that game, so the loader takes your build instead of downloading the released patch:
    ```
-   -Dprometheus.patch.minecraft-dawn.path=<this repo>/build/libs/prometheus-dawn-<version>.jar
+   -Dprometheus.patch.minecraft-dawn.path=<this repo>/target/prometheus-<version>-dawn.jar
    ```
    Add `-Dprometheus.debug=true` for debug lines too.
 3. Start the game. The patch logs to `logs/dawn.log` in the Prometheus folder (`%APPDATA%\.minecraft\prometheus` on
