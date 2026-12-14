@@ -35,7 +35,8 @@ state is static; `FeatherMapping` and `CosmeticPinner` run on a jar built at tes
 client (`patch/fixture`), end to end, through Dawn Loader's mod folder. Coverage goes to `target/site/jacoco`.
 
 On every pull request, CI also starts the patch in game on every Minecraft version Dawn ships, on Linux and Windows,
-anonymously and replaying a signed-in session, so no account is involved and pull requests from forks run it too. The
+replaying a signed-in session, plus one game against Dawn's real server, so no account is involved and pull requests
+from forks run it too. The
 Tests, Games and Coverage checks on the pull request show the results, and the Coverage check marks the lines your
 change added that nothing ran.
 
@@ -86,17 +87,20 @@ from the next run on. Fabric versions get
 NeoForge versions get Dawn's client as its launcher installs it, from the manifest (`dawn_targets.py fetch`): its mods
 in the mods folder; its libraries, natives, library versions (Forge) and LWJGL agent (NeoForge) through
 `.github/classpath-agent`; and on Forge the Mixin setup the launcher passes on its command line, from a jar in the mods
-folder. Its offline account has no Dawn login, so `verity/VerityChecks` checks what Dawn does anonymously: the launcher
-link is off (the games start with `dawn.ipc.enabled=true`, as the launcher's do), the proxy takes its requests and
-unlocks the catalog, and the pinner finds Dawn's cosmetics map in the client Dawn Loader downloaded (it fails when a
-Dawn update moves it). It runs daily too, since Dawn Loader always downloads Dawn's newest client.
+folder. Every game is signed in to a recording of the test account (`.github/scripts/replay_start.sh`), and
+`verity/VerityChecks` checks that the launcher link is off (the games start with `dawn.ipc.enabled=true`, as the
+launcher's do), the proxy takes Dawn's requests and unlocks the catalog, and the pinner finds Dawn's cosmetics map in the
+client Dawn Loader downloaded (it fails when a Dawn update moves it); then `verity/SignedInChecks` equips, pins and
+unequips through the wardrobe's own request. One more game (`live`, 1.21.11 Fabric on Linux) runs without a Dawn login
+against Dawn's real server, with `VerityChecks` only, so a change to Dawn's API shows the same day. It runs daily too,
+since Dawn Loader always downloads Dawn's newest client.
 
 To run it locally, put the loader's stage 0 jar, core and `patches.json` in `loader/` and Dawn Loader in `deps/`, then
 `.github/scripts/verity_profile.sh` and `verity run verity.json` (don't commit the rewritten `verity.json`). That runs
 `verity.json`'s few Fabric versions; for all of them, first build `.github/classpath-agent` into
 `deps/dawn/classpath-agent.jar` and run `dawn_targets.py plan` and `fetch`, as the workflow does.
 
-In CI the unit tests also run on Windows, and every game, the signed-in replay's included, runs with the JaCoCo agent:
+In CI the unit tests also run on Windows, and every game runs with the JaCoCo agent:
 `verity_profile.sh` adds it when `jacoco/` exists, keeping the classes as each game ran them (the game's class loaders
 change their bytecode), and `verity/Coverage` writes its data before Verity stops the game. The `coverage` job merges
 everything by source line (`.github/scripts/coverage_report.py`, `game_coverage.py`). `pr-report.yml` (on

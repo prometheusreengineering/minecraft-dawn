@@ -7,8 +7,8 @@
 ## How it was tested
 
 <!-- `mvn verify` runs the unit tests. Say what you checked in game, on which Minecraft version, loader and
-launcher, and whether you were signed in to Dawn. CI starts every version Dawn ships through Verity, anonymous and
-signed in. -->
+launcher, and whether you were signed in to Dawn. CI starts every version Dawn ships through Verity, signed in to a
+recording, plus one game against Dawn's real server. -->
 
 ## Checklist
 
