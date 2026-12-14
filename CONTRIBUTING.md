@@ -24,14 +24,15 @@ Please use [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/
 
 ### Building and testing
 
-`./gradlew build` writes `build/libs/prometheus-dawn-<version>.jar`, with jsonproxy and verity-api inside, renamed
-under `ing.prometheusreengineer.minecraft.dawn.shadow`. Gradle downloads the JDK it builds with. The code is plain
-Java 8, so one jar runs in every game Dawn ships, from Forge 1.8.9 (Java 8) to the newest Fabric and NeoForge.
+You need JDK 9 or newer (CI uses 25) and Maven; IntelliJ's bundled Maven works. `mvn verify` writes
+`target/prometheus-<version>-dawn.jar`, with jsonproxy and verity-api inside, renamed under
+`ing.prometheusreengineer.minecraft.dawn.shadow`. The code is plain Java 8, and the build checks it, so one jar runs
+in every game Dawn ships, from Forge 1.8.9 (Java 8) to the newest Fabric and NeoForge.
 
-`./gradlew build` also runs the unit tests (JUnit 5, `src/test/java`), with `PROMETHEUS_FOLDER` and the working
-directory under `build/`, so they never touch a real Prometheus folder. The rules run over a session in order, as their
+`mvn verify` also runs the unit tests (JUnit 5, `src/test/java`), with `PROMETHEUS_FOLDER` and the working
+directory under `target/`, so they never touch a real Prometheus folder. The rules run over a session in order, as their
 state is static; `FeatherMapping` and `CosmeticPinner` run on a jar built at test time from classes shaped like Dawn's
-client (`patch/fixture`), end to end, through Dawn Loader's mod folder. Coverage goes to `build/reports/jacoco/test`.
+client (`patch/fixture`), end to end, through Dawn Loader's mod folder. Coverage goes to `target/site/jacoco`.
 
 On every pull request, CI also starts the patch in game on every Minecraft version Dawn ships, on Linux and Windows,
 anonymously and replaying a signed-in session, so no account is involved and pull requests from forks run it too. The

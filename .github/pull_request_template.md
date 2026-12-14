@@ -6,13 +6,13 @@
 
 ## How it was tested
 
-<!-- `./gradlew build` runs the unit tests. Say what you checked in game, on which Minecraft version, loader and
+<!-- `mvn verify` runs the unit tests. Say what you checked in game, on which Minecraft version, loader and
 launcher, and whether you were signed in to Dawn. CI starts every version Dawn ships through Verity, anonymous and
 signed in. -->
 
 ## Checklist
 
-- [ ] `./gradlew build` passes.
+- [ ] `mvn verify` passes.
 - [ ] New code has unit tests (the Coverage check marks the lines no test or game reached).
 - [ ] New code targets Java 8 (no `var`, `List.of`, records, ...): one jar runs from Forge 1.8.9 to the newest Fabric.
 - [ ] New proxy rules are registered in `PrometheusDawnRules` and match only the requests they change.
