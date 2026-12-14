@@ -51,5 +51,5 @@ minecraft-lib's `Log`, never `java.util.logging`, following the lib's rules (for
   - **Signed in:** the `replay` job plays back a recording of the test account (minecraft-dawn-data's `snapshot` branch, sanitized, no token), and `verity/SignedInChecks` checks the wardrobe: profile, owned cosmetics, equip, pin, unequip.
 
   No account or secret is involved, so pull requests from forks run it too. It runs daily as well, because Dawn Loader always downloads Dawn's newest client.
-- Coverage merges the unit tests on both OSes with every game, by source line. `verity/Coverage` dumps the JaCoCo agent's data before Verity kills the game. `coverage_report.py`, `game_coverage.py`, `pr_report.py`, `pr-report.yml` and the workflows' `on:`/`duplicates` block are shared with minecraft-lunar and minecraft-essential: change them in all three.
+- Coverage merges the unit tests on both OSes with every game, by source line. `verity/Coverage` dumps the JaCoCo agent's data before Verity kills the game. `coverage_report.py`, `game_coverage.py`, `pr_report.py`, `pr-report.yml` and the workflows' `on:`/`duplicates` block are shared with minecraft-lunar, minecraft-essential and prometheus-minecraft: change them in all four.
 - In-game testing with a real Dawn account is done by the user; report what was and wasn't verified.
