@@ -70,4 +70,4 @@ run's `loader_ref` input builds it from a prometheus-minecraft branch instead. T
 
 ## License
 
-GPLv3 © Prometheus Reengineering
+AGPL-3.0-or-later © Prometheus Reengineering
