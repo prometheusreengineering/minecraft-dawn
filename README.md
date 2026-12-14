@@ -1,72 +1,78 @@
 # minecraft-dawn
 
-The Prometheus' patch for Dawn Client.
+A [Prometheus](https://github.com/prometheusreengineering/prometheus-minecraft) patch for Dawn that unlocks every
+cosmetic in its catalog, in your game.
 
+[![Download Count](https://img.shields.io/github/downloads/prometheusreengineering/minecraft-dawn/total?style=for-the-badge)](https://github.com/prometheusreengineering/minecraft-dawn/releases/)
+[![Discord](https://img.shields.io/discord/1197794960985043034?style=for-the-badge&label=Discord&color=rgb(88%2C%20101%2C%20242)%20)](https://discord.gg/BFDWmPfmXg)
 [![Verity](https://img.shields.io/github/actions/workflow/status/prometheusreengineering/minecraft-dawn/verity.yml?branch=master&style=for-the-badge&label=Verity)](https://github.com/prometheusreengineering/minecraft-dawn/actions/workflows/verity.yml)
 [![Coverage](https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fprometheusreengineering%2Fminecraft-dawn%2Fbadges%2Fcoverage.json&style=for-the-badge)](https://github.com/prometheusreengineering/minecraft-dawn/actions/workflows/verity.yml)
 
-This is done entirely via rewritting HTTP requests
+## Compatibility
 
-(dxxxxy add your readme)
+| Loader   | Versions          |
+|:---------|-------------------|
+| Forge    | 1.8.9, 1.12.2     |
+| Fabric   | 1.17+             |
+| NeoForge | 1.21+             |
 
-## Installing
+That's every version Dawn ships, with Feather or with Dawn Loader standalone in another launcher.
 
-Install the [Prometheus loader](https://github.com/prometheusreengineering/prometheus-minecraft/releases/latest) in
-your `mods` folder. It downloads this patch (and keeps it up to date) when Feather or Dawn Loader standalone is installed, and starts it before
-any mod's entrypoint. The jar on this repo's releases is what the loader downloads; it doesn't load by itself.
+> [!IMPORTANT]
+> This repo's releases aren't for you to download: they're for the
+> [Prometheus loader](https://github.com/prometheusreengineering/prometheus-minecraft/releases/latest), which installs
+> them for you.
 
-Settings are in `<prometheus folder>/dawn/config.json` (`%APPDATA%/.minecraft/prometheus` on Windows), or as
-`-Dprometheus.dawn.<name>=<value>` / `PROMETHEUS_DAWN_<NAME>`. Older versions kept them in the instance's
-`prometheus/dawn`; they're moved over once.
+## Features
+
+- **Every cosmetic unlocked**: Dawn's wardrobe shows its whole catalog as yours, so you can equip anything in it.
+- **What you equip is kept** on this computer and comes back after a restart.
+- **You see it in game**: your cosmetics render on your player, not just in the wardrobe.
+- **Works from Dawn's launcher too**: the wardrobe opens in game instead of in the launcher (see
+  [Dawn's launcher](#dawns-launcher)).
+- **Checked on every Dawn version**: every version Dawn ships is started in game every day, signed out and signed in.
+
+> [!NOTE]
+> Everything is unlocked in your game only. Dawn's servers never see what you equip with Prometheus, so other players
+> don't either.
+
+## Files
+
+Prometheus keeps its files in one folder, shared by every instance and launcher:
+
+| OS      | Folder                                                       |
+|:--------|--------------------------------------------------------------|
+| Windows | `%APPDATA%\.minecraft\prometheus`, also with Feather and others |
+| macOS   | `~/Library/Application Support/prometheus`                   |
+| Linux   | `~/.local/share/prometheus`, or under `$XDG_DATA_HOME`        |
+
+To use another folder, set the `PROMETHEUS_FOLDER` environment variable. Inside it:
+
+| File                  | What it holds                                                                 |
+|:----------------------|-------------------------------------------------------------------------------|
+| `dawn/config.json`    | Settings, written with the defaults on first start (below).                   |
+| `dawn/equipped.json`  | What you equip, kept on this computer.                                         |
+| `dawn/captures/`      | Every answer Dawn's servers sent, if you want to look inside.                  |
+| `dawn/mappings.json`  | Where Prometheus found Dawn's cosmetics in its code, so the next start is quicker. |
+| `logs/dawn.log`       | What Prometheus did, and anything that went wrong. Attach it to bug reports.   |
+
+Any setting can also be given as `-Dprometheus.dawn.<name>=<value>` or `PROMETHEUS_DAWN_<NAME>`. Older versions kept
+these files in the instance's `prometheus/dawn`; they're moved over once.
+
+## Dawn's launcher
 
 Started from Dawn's launcher, the game would hand the wardrobe to the launcher, whose wardrobe talks to Dawn's servers
 and not this patch. So the patch turns the game's link to the launcher off (`dawn.ipc.enabled`), and the game runs as it
 does with Dawn Loader standalone: the wardrobe, store, chat and profiles open in game, and the launcher doesn't see what
 the game does. `-Dprometheus.dawn.launcherIpc=true` keeps the link, without the patched wardrobe.
 
+## Disclaimer
 
-## Development
+This project is intended for educational purposes only. We are not responsible for any damage caused by this project.
 
-`./gradlew build` writes `build/libs/prometheus-dawn-<version>.jar`, with jsonproxy and verity-api inside, renamed
-under `ing.prometheusreengineer.minecraft.dawn.shadow`. It's plain Java 8, so one jar runs in every game Dawn ships,
-from Forge 1.8.9 (Java 8) to the newest Fabric and NeoForge. To run it, put the loader's stage 0 jar in a Feather
-instance's `mods` and start the game with `-Dprometheus.patch.minecraft-dawn.path=<that jar>`.
-
-The `Verity` workflow boots the patch with Dawn on every Minecraft version Dawn ships, headless on Linux and Windows,
-with [Verity](https://github.com/prometheusreengineering/verity). Dawn has no public version list, so
-`.github/scripts/dawn_targets.py plan` asks for each Minecraft release's Dawn manifest: a version Dawn adds is tested from
-the next run on. Fabric versions get
-[Dawn Loader standalone](https://cdn.dawn.gg/files/standalone/libraries/dawn-standalone.jar) and Fabric API. Forge and
-NeoForge versions get Dawn's client as its launcher installs it, from the manifest (`dawn_targets.py fetch`): its mods
-in the mods folder; its libraries, natives, library versions (Forge) and LWJGL agent (NeoForge) through
-`.github/classpath-agent`; and on Forge the Mixin setup the launcher passes on its command line, from a jar in the mods
-folder. Its offline account has no Dawn login, so
-`verity/VerityChecks` checks what Dawn does anonymously: the launcher link is off (the games start with
-`dawn.ipc.enabled=true`, as the launcher's do), the proxy takes its requests and unlocks the catalog, and the
-pinner finds Dawn's cosmetics map in the client Dawn Loader downloaded (it fails when a Dawn update moves it). It runs
-daily too, since Dawn Loader always downloads Dawn's newest client. To run it locally, put the loader's stage 0 jar,
-core and `patches.json` in `loader/` and Dawn Loader in `deps/`, then `.github/scripts/verity_profile.sh` and
-`verity run verity.json` (don't commit the rewritten `verity.json`). That runs `verity.json`'s few Fabric versions;
-for all of them, first build `.github/classpath-agent` into `deps/dawn/classpath-agent.jar` and run
-`dawn_targets.py plan` and `fetch`, as the workflow does.
-
-`./gradlew build` also runs the unit tests (JUnit 5, `src/test/java`), with `PROMETHEUS_FOLDER` and the working
-directory under `build/`, so they never touch a real Prometheus folder. The rules run over a session in order, as their
-state is static; `FeatherMapping` and `CosmeticPinner` run on a jar built at test time from classes shaped like Dawn's
-client (`patch/fixture`), end to end, through Dawn Loader's mod folder. Coverage goes to `build/reports/jacoco/test`.
-
-In CI the unit tests also run on Windows, and every game, the signed-in replay's included, runs with the JaCoCo agent:
-`verity_profile.sh` adds it when `jacoco/` exists, keeping the classes as each game ran them (the game's class loaders
-change their bytecode), and `verity/Coverage` writes its data before Verity stops the game. The `coverage` job merges
-everything by source line (`.github/scripts/coverage_report.py`, `game_coverage.py`). `pr-report.yml` (on
-`workflow_run`, so it only runs from `master`) posts the Tests, Games and Coverage check runs on the commit, with no
-pull request comments; a failing scheduled run keeps a "Daily Verity run failing" issue open, and `master` runs push
-the coverage badge to the orphan `badges` branch. A new push to a pull request cancels its run in progress; a push to
-`master` whose code a successful run already tested, usually a merge, skips every job, while schedules and manual runs
-always run, so the badge refreshes with the scheduled run, not a merge. The JaCoCo jars are cached by version, since
-Maven Central sometimes answers CI's downloads with 404 or 429. The games start with the Prometheus loader's latest release, as players do; a manual
-run's `loader_ref` input builds it from a prometheus-minecraft branch instead. Those scripts, `pr-report.yml` and the workflows' `on:` and
-`duplicates` block are shared with minecraft-lunar and minecraft-essential: change them in all three.
+Prometheus is not affiliated with or endorsed by Dawn, Feather or their developers. Dawn and its cosmetics belong to
+their owners. Using Prometheus may go against Dawn's terms of service: you use it at your own risk, including to your
+Dawn account.
 
 ## License
 
