@@ -384,6 +384,7 @@ jobs:
         shell: bash
         env:
           REPORT: ${{ steps.verity.outputs.report-dir }}
+          TARGETS: ${{ matrix.targets }}
         run: .github/scripts/collect_games.sh "$REPORT" games
       - uses: actions/upload-artifact@v7
         if: always()
@@ -439,6 +440,7 @@ jobs:
         if: always()
         env:
           REPORT: ${{ steps.verity.outputs.report-dir }}
+          TARGETS: ${{ env.LIVE_TARGET }}
         run: .github/scripts/collect_games.sh "$REPORT" games live
       - uses: actions/upload-artifact@v7
         if: always()
