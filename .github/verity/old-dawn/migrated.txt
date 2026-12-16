@@ -1,0 +1,1 @@
+Copied into the game folder by verity.json, as an older Prometheus left it: the patch moves it to the prometheus folder at launch (FileChecks.oldFolderMoved).

@@ -1,0 +1,9 @@
+{
+  "port": 8099,
+  "url": null,
+  "upstream": "https://api.dawn.gg",
+  "prefix": "/v2",
+  "verbose": false,
+  "pin": true,
+  "launcherIpc": false
+}
