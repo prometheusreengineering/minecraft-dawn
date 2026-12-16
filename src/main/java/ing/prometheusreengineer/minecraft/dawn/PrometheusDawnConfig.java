@@ -93,8 +93,8 @@ public final class PrometheusDawnConfig {
         return json;
     }
 
-    void save() throws IOException {
-        AtomicFiles.writeString(file(), Json.pretty(toJson()));
+    void save(Path file) throws IOException {
+        AtomicFiles.writeString(file, Json.pretty(toJson()));
     }
 
     @Override
@@ -108,11 +108,14 @@ public final class PrometheusDawnConfig {
 
     /** The saved config; the defaults, saved, when there is none; the defaults when it can't be read. */
     public static PrometheusDawnConfig load() {
-        Path file = file();
+        return load(file());
+    }
+
+    static PrometheusDawnConfig load(Path file) {
         if (!Files.isRegularFile(file)) {
             PrometheusDawnConfig config = defaults();
             try {
-                config.save();
+                config.save(file);
             } catch (IOException e) {
                 log.warn("config.json: could not write the defaults: %s", e.toString());
             }
