@@ -185,7 +185,7 @@
         <!-- Java 8's API, not just its bytecode: Dawn's Forge 1.8.9 and 1.12.2 builds run on Java 8. -->
         <maven.compiler.release>8</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <jsonproxy.version>2.0.1</jsonproxy.version>
+        <jsonproxy.version>2.0.2</jsonproxy.version>
         <verity-api.version>1.0.2</verity-api.version>
         <minecraft-lib.version>1.1.0</minecraft-lib.version>
     </properties>
