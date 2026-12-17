@@ -6,6 +6,10 @@
 # -Dprometheus.core.path and -Dprometheus.patch.minecraft-dawn.path, and the core reads patches.json from the
 # prometheus folder's cache, offline, so a run never asks GitHub for anything.
 #
+# Each game gets its own prometheus folder: ./prometheus is copied to .prometheus in its game directory (the profile's
+# files), and -Dprometheus.folder names it relative to the game's working directory. Verity runs several games at once
+# on a runner, and with one shared folder a game's saves (equipped.json) overwrite another's between its save and check.
+#
 # With jacoco/jacocoagent.jar present (the verity and live jobs download it), every game also runs with the JaCoCo
 # agent, measuring the patch's classes into coverage/game.exec; verity/Coverage writes it before Verity stops the game.
 # The game's class loaders change the patch's bytecode, so the agent keeps the classes as each game ran them in
@@ -16,7 +20,8 @@ profile="${1:-verity.json}"
 # a path Java on Windows reads too (D:/a/..., not /d/a/...)
 root="$(cygpath -m "$PWD" 2>/dev/null || pwd)"
 patch="$(ls target/prometheus-*-dawn.jar)"
-folder="$root/prometheus"
+# not ./prometheus, the old relative folder the patch moves its files out of
+folder=".prometheus"
 
 mkdir -p prometheus/cache
 cp loader/patches.json prometheus/cache/patches.json
@@ -46,6 +51,7 @@ if [ -n "$java17" ]; then
 fi
 
 jq --arg folder "$folder" \
+   --arg prepared "$root/prometheus" \
    --arg core "$root/loader/prometheus-core.jar" \
    --arg patch "$root/$patch" \
    --arg agent "$agent" \
@@ -54,5 +60,6 @@ jq --arg folder "$folder" \
         "-Dprometheus.offline=true",
         "-Dprometheus.core.path=" + $core,
         "-Dprometheus.patch.minecraft-dawn.path=" + $patch
-      ] + (if $agent == "" then [] else [$agent] end)' "$profile" > profile.json
+      ] + (if $agent == "" then [] else [$agent] end)
+    | .files = [{from: $prepared, to: $folder}] + (.files // [])' "$profile" > profile.json
 mv profile.json "$profile"
