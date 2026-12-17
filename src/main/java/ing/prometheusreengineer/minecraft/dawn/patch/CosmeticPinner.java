@@ -130,8 +130,13 @@ public final class CosmeticPinner {
         }
     }
 
+    /** The map installed in Dawn's handler, or null until it is. */
+    static @Nullable PinnedMap map() {
+        return equipped;
+    }
+
     /** Pins whatever resolves; false while Dawn's catalogue has yet to catch up. */
-    private static synchronized boolean apply() {
+    static synchronized boolean apply() {
         if (handler == null) return false; // not installed yet; run() applies once it is
         try {
             Object uuid = localUuid.invoke(null);

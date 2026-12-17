@@ -1,9 +1,16 @@
 package ing.prometheusreengineer.minecraft.dawn.verity;
 
+import ing.prometheusreengineer.minecraft.dawn.FileChecks;
 import ing.prometheusreengineer.minecraft.dawn.PrometheusDawn;
 import ing.prometheusreengineer.minecraft.dawn.patch.CosmeticPinner;
+import ing.prometheusreengineer.minecraft.dawn.patch.PinCheck;
 import ing.prometheusreengineer.minecraft.dawn.rules.GetAvailableCosmetics;
+import ing.prometheusreengineer.minecraft.util.io.PathUtil;
 import ing.prometheusreengineer.verity.api.Verity;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 
 import java.util.concurrent.TimeUnit;
 
@@ -43,9 +50,44 @@ public final class VerityChecks {
             if (!unlinked || !"false".equals(actual))
                 throw new AssertionError(PrometheusDawn.LAUNCHER_IPC + " is " + actual + ", not false");
         });
+        checkFiles();
         Thread thread = new Thread(() -> waitForDawn(apiUrl, pin), "prometheus-dawn-verity");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /** What this run's settings don't reach, on files in a scratch folder (FileChecks). */
+    private static void checkFiles() {
+        if (Boolean.getBoolean(FileChecks.OLD_FOLDER)) Verity.test("the old prometheus/dawn folder moved at launch", FileChecks::oldFolderMoved);
+        Path scratch;
+        try {
+            scratch = Files.createTempDirectory("prometheus-dawn-checks");
+        } catch (IOException e) {
+            Verity.fail("scratch folder for the file checks", e);
+            return;
+        }
+        try {
+            Verity.test("config.json: saved, unreadable and missing", () -> io(() -> FileChecks.config(scratch)));
+            Verity.test("the launcher link stays with launcherIpc", () -> io(() -> FileChecks.launcherLinkKept(scratch)));
+        } finally {
+            try {
+                PathUtil.deleteRecursively(scratch);
+            } catch (IOException e) {
+                Verity.log("could not delete " + scratch + ": " + e);
+            }
+        }
+    }
+
+    private interface IoCheck {
+        void run() throws IOException;
+    }
+
+    private static void io(IoCheck check) {
+        try {
+            check.run();
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     /** The patch gave up before redirecting anything: nothing else can pass. */
@@ -107,6 +149,7 @@ public final class VerityChecks {
             Thread.sleep(500);
         }
         Verity.pass("pinner installed in Feather's cosmetics handler");
+        Verity.test("a pinned entry survives Dawn's put, remove and clear", PinCheck::run);
         return true;
     }
 

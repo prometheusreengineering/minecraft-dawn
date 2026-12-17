@@ -1,6 +1,6 @@
 {
   "name": "prometheus-dawn",
-  "description": "The Prometheus loader (only stage 0 is installed; .github/scripts/verity_profile.sh points it at the core and this patch) with Dawn, on an offline account, started with dawn.ipc.enabled=true as Dawn's launcher does: Dawn runs without a Dawn login. In CI, .github/scripts/dawn_targets.py replaces the targets with every version Dawn ships: Fabric ones get Dawn Loader standalone (which downloads Dawn's client when the game starts) and Fabric API, Forge and NeoForge ones get Dawn's client from its manifest (mods, plus its libraries through deps/dawn/classpath-agent.jar). verity/VerityChecks checks what that run does: the proxy takes Dawn's requests and unlocks its catalog, and the pinner finds Dawn's cosmetics map.",
+  "description": "The Prometheus loader (only stage 0 is installed; .github/scripts/verity_profile.sh points it at the core and this patch) with Dawn, on an offline account, started with dawn.ipc.enabled=true as Dawn's launcher does: Dawn runs without a Dawn login. In CI, .github/scripts/dawn_targets.py replaces the targets with every version Dawn ships: Fabric ones get Dawn Loader standalone (which downloads Dawn's client when the game starts) and Fabric API, Forge and NeoForge ones get Dawn's client from its manifest (mods, plus its libraries through deps/dawn/classpath-agent.jar). verity/VerityChecks checks what that run does: the proxy takes Dawn's requests and unlocks its catalog, and the pinner finds Dawn's cosmetics map. An old prometheus/dawn folder (.github/verity/old-dawn) is copied into every game, which the patch moves to the prometheus folder at launch (prometheus.verity.oldFolder checks it).",
   "targets": [
     {
       "minecraft": "1.20.1",
@@ -45,12 +45,17 @@
       "loaders": [
         "fabric"
       ]
+    },
+    {
+      "from": ".github/verity/old-dawn",
+      "to": "prometheus/dawn"
     }
   ],
   "jvm": {
     "memoryMb": 3072,
     "args": [
       "-Ddawn.ipc.enabled=true",
+      "-Dprometheus.verity.oldFolder=true",
       "-XX:TieredStopAtLevel=1",
       "-XX:+UseSerialGC"
     ]
