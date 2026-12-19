@@ -112,4 +112,4 @@ schedules and manual runs always run, so the badges refresh with the scheduled r
 Maven Central sometimes answers CI's downloads with 404 or 429. The games start with the Prometheus loader's latest
 release, as players do; a manual run's `loader_ref` input builds it from a prometheus-minecraft branch instead. Those
 scripts, `pr-report.yml` and the workflows' `on:` and `duplicates` block are shared with minecraft-lunar,
-minecraft-essential and prometheus-minecraft, and all but `game_coverage.py` with minecraft-lib and jsonproxy (no games), while verity has `game_coverage.py` too (for its sample mod's verity-api): change them in all of them. assetviewer has `coverage_report.py`, `pr_report.py` and `pr-report.yml` too (not the `on:` block: it's a web app with its own CI).
+minecraft-essential, minecraft-polyplus and prometheus-minecraft, and all but `game_coverage.py` with minecraft-lib and jsonproxy (no games), while verity has `game_coverage.py` too (for its sample mod's verity-api): change them in all of them. assetviewer has `coverage_report.py`, `pr_report.py` and `pr-report.yml` too (not the `on:` block: it's a web app with its own CI).
