@@ -103,13 +103,12 @@ To run it locally, put the loader's stage 0 jar, core and `patches.json` in `loa
 In CI the unit tests also run on Windows, and every game runs with the JaCoCo agent:
 `verity_profile.sh` adds it when `jacoco/` exists, keeping the classes as each game ran them (the game's class loaders
 change their bytecode), and `verity/Coverage` writes its data before Verity stops the game. The `coverage` job merges
-everything by source line (`.github/scripts/coverage_report.py`, `game_coverage.py`). `pr-report.yml` (on
+everything by source line (`coverage_report.py`, `game_coverage.py`). `pr-report.yml` (on
 `workflow_run`, so it only runs from `master`) posts the Tests, Games and Coverage check runs on the commit, with no
 pull request comments; a failing scheduled run keeps a "Daily Verity run failing" issue open, and `master` runs push
 the unit tests, Verity and coverage badges to the orphan `badges` branch. A new push to a pull request cancels its run
 in progress; a push to `master` whose code a successful run already tested, usually a merge, skips every job, while
 schedules and manual runs always run, so the badges refresh with the scheduled run, not a merge. The JaCoCo jars are cached by version, since
 Maven Central sometimes answers CI's downloads with 404 or 429. The games start with the Prometheus loader's latest
-release, as players do; a manual run's `loader_ref` input builds it from a prometheus-minecraft branch instead. Those
-scripts, `pr-report.yml` and the workflows' `on:` and `duplicates` block are shared with minecraft-lunar,
-minecraft-essential and prometheus-minecraft, and all but `game_coverage.py` with minecraft-lib and jsonproxy (no games), while verity has `game_coverage.py` too (for its sample mod's verity-api): change them in all of them. assetviewer has `coverage_report.py`, `pr_report.py` and `pr-report.yml` too (not the `on:` block: it's a web app with its own CI).
+release, as players do; a manual run's `loader_ref` input builds it from a prometheus-minecraft branch instead. Those scripts, what `pr-report.yml` does and the `duplicates` step come from [prometheusreengineering/.github](https://github.com/prometheusreengineering/.github): change them
+there, never here.
