@@ -113,7 +113,7 @@
                 </configuration>
             </plugin>
             <!-- Unit test coverage: target/jacoco.exec, reported to target/site/jacoco. prepare-agent sets argLine,
-                 which surefire picks up. CI adds the Windows run and the games (.github/scripts/coverage_report.py). -->
+                 which surefire picks up. CI adds the Windows run and the games (coverage_report.py, from prometheusreengineering/.github). -->
             <plugin>
                 <groupId>org.jacoco</groupId>
                 <artifactId>jacoco-maven-plugin</artifactId>

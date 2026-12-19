@@ -25,7 +25,7 @@ else
 fi
 if [ -n "${TARGETS:-}" ]; then
   py=python3; [ "${RUNNER_OS:-}" = Windows ] && py=python
-  "$py" -I .github/scripts/pr_report.py missing-games --junit "$out/junit.xml" --games "$TARGETS" ${label:+--label "$label"} || true
+  "$py" -I "$PROMETHEUS_CI/pr_report.py" missing-games --junit "$out/junit.xml" --games "$TARGETS" ${label:+--label "$label"} || true
 fi
 if [ -f coverage/game.exec ]; then cp coverage/game.exec "$out/"; else echo "::warning::No game wrote coverage data"; fi
 if [ -d coverage/classes ]; then cp -r coverage/classes "$out/"; fi
